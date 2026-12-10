@@ -4,10 +4,10 @@
 > copy-paste path from a bare PC to a first replay. This page covers the advanced
 > Windows commands once that is done.
 
-This guide describes the 1.2.0 command contract. When using a 1.0.1 binary, use the
-[1.0.1 Windows guide](https://github.com/kvmukilan/livewire/blob/v1.0.1/docs/WINDOWS-QUICKSTART.md)
-with that binary. In 1.0.1, `reproduce` is application replay and `replay` is the
-stateless command.
+This guide describes the current command contract (1.1 and later, including the
+1.3.0 release binaries): `live` is stateful application replay and `reproduce` is
+the stateless packet sender. For a 1.0.1 binary, use the
+[1.0.1 Windows guide](https://github.com/kvmukilan/livewire/blob/v1.0.1/docs/WINDOWS-QUICKSTART.md).
 
 This guide assumes the release ZIP has been extracted and `livewire.exe` is in
 the current folder. Use a lab target you are authorized to test: replaying a

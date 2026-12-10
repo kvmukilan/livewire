@@ -37,14 +37,30 @@ cover installation, the two replay workflows and secure captures.
 
 ## Install
 
-Copy-paste steps for a fresh Windows or Linux machine are in
-[docs/SETUP.md](docs/SETUP.md). In short:
+1.3.0 is the latest release with published binaries; newer tags are
+source-only so far (`go build ./cmd/livewire`).
 
-- **Windows**: download the release ZIP, verify it against `SHA256SUMS`, unzip,
-  install [Npcap](https://npcap.com/), and run `setup-windows.ps1` once as
-  Administrator.
-- **Linux**: download the `linux-amd64` or `linux-arm64` binary, make it
-  executable, and run it with `sudo` or grant it `cap_net_raw,cap_net_admin`.
+**Linux** (x86-64; use `linux-arm64` on ARM):
+
+```sh
+VERSION=1.3.0
+curl -fsSLO "https://github.com/kvmukilan/livewire/releases/download/v$VERSION/livewire-$VERSION-linux-amd64"
+curl -fsSLO "https://github.com/kvmukilan/livewire/releases/download/v$VERSION/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+sudo install -m 755 "livewire-$VERSION-linux-amd64" /usr/local/bin/livewire
+livewire version
+```
+
+**Windows** (with [Scoop](https://scoop.sh/)):
+
+```powershell
+scoop install https://raw.githubusercontent.com/kvmukilan/livewire/main/packaging/scoop/livewire.json
+livewire version
+```
+
+Without Scoop, or for the Npcap and WinDivert drivers that packet replay needs,
+follow the copy-paste steps in [docs/SETUP.md](docs/SETUP.md). Packet replay on
+Linux needs `sudo` or the `cap_net_raw,cap_net_admin` capabilities.
 
 Socket-based application replays (HTTP, DNS/TCP, MQTT, Modbus, DNP3, IEC 104,
 TLS, FTP, and SSH) need no packet driver and no elevation. They create fresh connections;
@@ -169,7 +185,7 @@ explicit 1.1 migration described above.
 | [docs/RELEASE_AUDIT.md](docs/RELEASE_AUDIT.md) | what the current release candidate has and has not been checked against |
 | [SECURITY.md](SECURITY.md) | handling captures, credentials, and reports |
 | [CHANGELOG.md](CHANGELOG.md) | what changed in each release |
-| [CONTRIBUTING.md](https://github.com/kvmukilan/livewire/blob/v1.0.1/CONTRIBUTING.md) | building, testing, and releasing from source |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | building, testing, and releasing from source |
 
 Livewire is licensed under the [MIT License](LICENSE).
 
