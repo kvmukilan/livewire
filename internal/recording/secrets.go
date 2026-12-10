@@ -3,9 +3,9 @@
 package recording
 
 import (
-	"bytes"
 	"fmt"
 
+	"github.com/kvmukilan/livewire/internal/ftpreplay"
 	"github.com/kvmukilan/livewire/internal/pcapio"
 	"github.com/kvmukilan/livewire/internal/replay"
 	"github.com/kvmukilan/livewire/internal/tlsreplay"
@@ -35,10 +35,11 @@ func MatchSecrets(capture *pcapio.Capture, data []byte) ([]byte, int, error) {
 		if err != nil {
 			continue
 		}
-		// Explicit FTPS changes to TLS immediately after the complete AUTH TLS
-		// command. Never search arbitrary payload bytes for a supposed hello.
-		if end := bytes.Index(bytes.ToUpper(client), []byte("AUTH TLS\r\n")); end >= 0 && (end == 0 || bytes.HasSuffix(client[:end], []byte("\r\n"))) {
-			client = client[end+len("AUTH TLS\r\n"):]
+		// Explicit FTPS changes to TLS immediately after the accepted AUTH TLS
+		// command, which need not be the first after a transient refusal.
+		// Never search arbitrary payload bytes for a supposed hello.
+		if end, _ := ftpreplay.ExplicitTLSUpgrade(client, server); end >= 0 {
+			client = client[end:]
 		}
 		// TCP initiation does not determine TLS roles: an active FTPS data
 		// connection is opened by the FTP server, but its peer sends the

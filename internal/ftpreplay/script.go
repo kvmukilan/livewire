@@ -42,10 +42,8 @@ func BuildScript(session *replay.Session, keylog *tlsreplay.KeyLog) (Script, err
 	clientTLS := findTLSStart(client.Data, 0)
 	serverTLS := findTLSStart(server.Data, 0)
 	implicit := clientTLS == 0 && serverTLS == 0 && dissect.DetectTLS(client.Data).IsTLS
-	authEnd := bytes.Index(bytes.ToUpper(client.Data), []byte("AUTH TLS\r\n"))
-	explicit := authEnd >= 0
+	authEnd, explicit := ExplicitTLSUpgrade(client.Data, server.Data)
 	if explicit {
-		authEnd += len("AUTH TLS\r\n")
 		clientTLS = findTLSStart(client.Data, authEnd)
 		serverTLS = findTLSStart(server.Data, 0)
 		if clientTLS < 0 || serverTLS < 0 {
@@ -100,6 +98,81 @@ func BuildScript(session *replay.Session, keylog *tlsreplay.KeyLog) (Script, err
 	return checkedScript(turns, explicit, implicit)
 }
 
+const authTLS = "AUTH TLS\r\n"
+
+// ExplicitTLSUpgrade reports whether the client's AUTH TLS commands started
+// explicit FTPS, and where the AUTH TLS that did so ends (otherwise the end of
+// the last AUTH TLS, or -1 if there is none). Clients such as FileZilla, lftp
+// and curl --ssl continue in clear text after a refusal (500, 502, 504, 530),
+// and a client may retry after a transient refusal (431), so each AUTH TLS is
+// judged by its own final reply. An AUTH TLS upgrades when its reply is 2xx,
+// when the capture ends before its reply (so TLS records are still required),
+// or when the client follows it directly with a TLS record.
+//
+// Replies are matched by count: the greeting, then one final reply per
+// command. A capture that starts after the greeting shifts this by one, so a
+// refused AUTH TLS followed by a 2xx reply to the next command is read as
+// accepted, and BuildScript then reports missing TLS records.
+func ExplicitTLSUpgrade(client, server []byte) (authEnd int, upgraded bool) {
+	authEnd = -1
+	commands := 0
+	for start := 0; start < len(client); commands++ {
+		if len(client)-start >= len(authTLS) && bytes.EqualFold(client[start:start+len(authTLS)], []byte(authTLS)) {
+			authEnd = start + len(authTLS)
+			// TLS right after the command also proves an upgrade, whatever the
+			// matched reply says.
+			if code, ok := finalReplyCode(server, commands+1); !ok || code/100 == 2 || tlsRecordAt(client, authEnd) {
+				return authEnd, true
+			}
+		}
+		next := bytes.IndexByte(client[start:], '\n')
+		if next < 0 {
+			break
+		}
+		start += next + 1
+	}
+	return authEnd, false
+}
+
+// finalReplyCode returns the code of the index-th complete final reply in a
+// server control stream, skipping 1xx preliminary replies and following
+// multi-line replies to their closing line.
+func finalReplyCode(server []byte, index int) (int, bool) {
+	multi := ""
+	for {
+		end := bytes.IndexByte(server, '\n')
+		if end < 0 {
+			return 0, false
+		}
+		line := strings.TrimRight(string(server[:end]), "\r")
+		server = server[end+1:]
+		if len(line) < 3 || line[0] < '0' || line[0] > '9' || line[1] < '0' || line[1] > '9' || line[2] < '0' || line[2] > '9' {
+			continue
+		}
+		if multi != "" && line[:3] != multi {
+			continue
+		}
+		if len(line) > 3 && line[3] == '-' {
+			if multi == "" {
+				multi = line[:3]
+			}
+			continue
+		}
+		if len(line) > 3 && line[3] != ' ' {
+			continue
+		}
+		multi = ""
+		code, _ := strconv.Atoi(line[:3])
+		if code/100 == 1 {
+			continue
+		}
+		if index == 0 {
+			return code, true
+		}
+		index--
+	}
+}
+
 func timedPlainTurns(client, server replay.TCPStreamTimeline, clientEnd, serverEnd int) ([]Turn, error) {
 	ftp := adapters.FTP{}
 	var turns []Turn
@@ -141,15 +214,20 @@ func sortTurns(turns []Turn) {
 
 func findTLSStart(data []byte, start int) int {
 	for i := start; i+5 <= len(data); i++ {
-		if data[i] < 20 || data[i] > 23 || data[i+1] != 3 {
-			continue
-		}
-		n := int(data[i+3])<<8 | int(data[i+4])
-		if n > 0 && i+5+n <= len(data) {
+		if tlsRecordAt(data, i) {
 			return i
 		}
 	}
 	return -1
+}
+
+// tlsRecordAt reports whether a complete TLS record starts at data[i].
+func tlsRecordAt(data []byte, i int) bool {
+	if i < 0 || i+5 > len(data) || data[i] < 20 || data[i] > 23 || data[i+1] != 3 {
+		return false
+	}
+	n := int(data[i+3])<<8 | int(data[i+4])
+	return n > 0 && i+5+n <= len(data)
 }
 
 func checkedScript(turns []Turn, explicit, implicit bool) (Script, error) {

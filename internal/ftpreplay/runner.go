@@ -347,8 +347,11 @@ func readReply(reader *bufio.Reader, timeout time.Duration) ([]byte, replay.Mess
 		}
 	}
 	messages, err := (adapters.FTP{}).Decode(replay.ServerToClient, raw)
-	if err != nil || len(messages) != 1 {
+	if err != nil {
 		return nil, replay.Message{}, fmt.Errorf("decode FTP reply: %w", err)
+	}
+	if len(messages) != 1 {
+		return nil, replay.Message{}, fmt.Errorf("decode FTP reply: expected one reply, got %d", len(messages))
 	}
 	return raw, messages[0], nil
 }

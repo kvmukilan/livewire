@@ -176,6 +176,91 @@ func TestFTPRefusedTransferKeepsLaterTransferOnItsOwnData(t *testing.T) {
 	}
 }
 
+// FileZilla, lftp and curl --ssl try AUTH TLS first and continue in clear text
+// when the server refuses it. Only an accepted AUTH starts explicit FTPS.
+func TestFTPRefusedAUTHTLSReplaysInClearText(t *testing.T) {
+	for _, refusal := range []string{"500 unknown command", "502 not implemented", "504 not supported", "530 not logged in"} {
+		t.Run(refusal[:3], func(t *testing.T) {
+			control := capturedFTP(
+				"S:220 ready", "C:AUTH TLS", "S:"+refusal, "C:USER anonymous", "S:331 password",
+				"C:PASS x", "S:230 in", "C:QUIT", "S:221 bye")
+			script, err := BuildScript(control, nil)
+			if err != nil || script.Explicit || script.Implicit || len(script.Turns) != 9 {
+				t.Fatalf("script=%+v err=%v", script, err)
+			}
+			address, done := liveFTP(t, "", map[string]string{
+				"AUTH TLS": refusal, "USER anonymous": "331 password", "PASS x": "230 in", "QUIT": "221 bye",
+			})
+			result, err := runCapturedFTP(t, address, control)
+			if err != nil || !result.Completed || result.TLS {
+				t.Fatalf("result=%+v err=%v", result, err)
+			}
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestAcceptedAUTHTLSStillRequiresEncryptedRecords(t *testing.T) {
+	control := capturedFTP("S:220 ready", "C:AUTH TLS", "S:234 proceed", "C:USER anonymous", "S:331 password")
+	if _, err := BuildScript(control, nil); err == nil || !strings.Contains(err.Error(), "encrypted control records are incomplete") {
+		t.Fatalf("error=%v", err)
+	}
+	// Multi-line and preliminary replies before AUTH do not shift the match.
+	refused := capturedFTP("S:220-welcome", "S:220 ready", "C:FEAT", "S:211-features", "S: UTF8", "S:211 end",
+		"C:AUTH TLS", "S:502 no", "C:QUIT", "S:221 bye")
+	if script, err := BuildScript(refused, nil); err != nil || script.Explicit {
+		t.Fatalf("script=%+v err=%v", script, err)
+	}
+	client, server, err := replay.TCPPayloadStreams(refused)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if end, upgraded := ExplicitTLSUpgrade(client, server); upgraded || end < 0 {
+		t.Fatalf("end=%d upgraded=%v", end, upgraded)
+	}
+	// Without the greeting the refusal is still matched to the next reply.
+	noGreeting := capturedFTP("C:AUTH TLS", "S:530 no", "C:USER anonymous", "S:331 password", "C:QUIT", "S:221 bye")
+	if script, err := BuildScript(noGreeting, nil); err != nil || script.Explicit {
+		t.Fatalf("script=%+v err=%v", script, err)
+	}
+}
+
+// A client may retry AUTH TLS after a transient refusal. The accepted retry,
+// not the first attempt, decides explicit FTPS and where TLS starts.
+func TestRetriedAUTHTLSIsExplicitFTPS(t *testing.T) {
+	record := []byte{22, 3, 1, 0, 1, 1}
+	for _, tc := range []struct{ name, secondReply string }{
+		{"accepted retry", "234 ok"},
+		// TLS right after the command proves the upgrade even if the
+		// matched reply looks like a refusal.
+		{"tls follows refusal-looking reply", "431 later"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			session := &replay.Session{ID: "tcp-0", Transport: replay.TransportTCP, Events: []replay.Event{
+				{PacketIndex: 0, Direction: replay.ServerToClient, Payload: []byte("220 hi\r\n")},
+				{PacketIndex: 1, Direction: replay.ClientToServer, Payload: []byte("AUTH TLS\r\n")},
+				{PacketIndex: 2, Direction: replay.ServerToClient, Payload: []byte("431 later\r\n")},
+				{PacketIndex: 3, Direction: replay.ClientToServer, Payload: []byte("AUTH TLS\r\n")},
+				{PacketIndex: 4, Direction: replay.ServerToClient, Payload: []byte(tc.secondReply + "\r\n")},
+				{PacketIndex: 5, Direction: replay.ClientToServer, Payload: record},
+				{PacketIndex: 6, Direction: replay.ServerToClient, Payload: record},
+			}}
+			client, server, err := replay.TCPPayloadStreams(session)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if end, upgraded := ExplicitTLSUpgrade(client, server); !upgraded || end != 2*len(authTLS) {
+				t.Fatalf("end=%d upgraded=%v", end, upgraded)
+			}
+			if _, err := BuildScript(session, nil); err == nil || !strings.Contains(err.Error(), "key log") {
+				t.Fatalf("error=%v", err)
+			}
+		})
+	}
+}
+
 // RFC 959 does not require parentheses around the PASV endpoint, and some
 // embedded servers print the bare tuple.
 func TestFTPPassiveReplyWithoutParentheses(t *testing.T) {
