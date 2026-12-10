@@ -36,8 +36,10 @@ func (o Outcome) Succeeded() bool { return o.Phase == PhaseClosed && !o.Aborted 
 
 // Drive bridges the pure Conversation to a concrete PacketBackend: it pumps the
 // conversation, sends what it asks, feeds back received frames, and fires the
-// retransmit timer on a Recv timeout. maxSteps bounds the loop so a misbehaving
-// peer can't hang.
+// retransmit timer on a Recv timeout. A step is one received frame, timer
+// expiry or pacing wake. maxSteps bounds the steps taken without progress
+// (see progressMark), so a misbehaving peer can't hang the loop while a long
+// transfer, which may take any number of steps, is never cut off.
 func Drive(c *Conversation, b backend.PacketBackend, maxSteps int) (out Outcome, err error) {
 	return DriveContext(context.Background(), c, b, maxSteps)
 }
@@ -127,7 +129,12 @@ func DriveContext(ctx context.Context, c *Conversation, b backend.PacketBackend,
 	}
 
 	buf := make([]byte, 64*1024)
+	// step counts steps since the conversation last made progress.
+	mark := c.progress()
 	for step := 0; step < maxSteps; {
+		if m := c.progress(); m != mark {
+			mark, step = m, 0
+		}
 		if ctx.Err() != nil {
 			out.Aborted, out.Reason, out.Phase = true, "cancelled", PhaseAborted
 			return out, nil
@@ -198,7 +205,7 @@ func DriveContext(ctx context.Context, c *Conversation, b backend.PacketBackend,
 			return out, nil
 		}
 	}
-	out.Aborted, out.Reason = true, fmt.Sprintf("exceeded %d steps", maxSteps)
+	out.Aborted, out.Reason = true, fmt.Sprintf("no progress in %d steps", maxSteps)
 	out.Phase = c.Phase()
 	return out, nil
 }

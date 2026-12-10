@@ -3,7 +3,7 @@ package livereplay
 import (
 	"context"
 	"encoding/binary"
-	"strings"
+	"fmt"
 	"testing"
 	"time"
 
@@ -14,9 +14,9 @@ import (
 )
 
 // downloadFlow builds a captured connection in which the client sends one
-// request and the server answers with serverSegments data segments, the shape
-// of a firmware or file download.
-func downloadFlow(t *testing.T, serverSegments int) *engine.Flow {
+// request and the server answers with serverSegments data segments of
+// segmentSize bytes each, the shape of a firmware or file download.
+func downloadFlow(t *testing.T, serverSegments, segmentSize int) *engine.Flow {
 	t.Helper()
 	clientSeq, serverSeq := uint32(10000), uint32(50000)
 	base := time.Unix(1700000000, 0)
@@ -66,7 +66,7 @@ func downloadFlow(t *testing.T, serverSegments int) *engine.Flow {
 	add(false, wire.FlagSYN|wire.FlagACK, nil)
 	add(true, wire.FlagACK, nil)
 	add(true, wire.FlagACK|wire.FlagPSH, []byte("GET /firmware.bin"))
-	chunk := make([]byte, 100)
+	chunk := make([]byte, segmentSize)
 	for i := 0; i < serverSegments; i++ {
 		add(false, wire.FlagACK, chunk)
 	}
@@ -81,60 +81,107 @@ func downloadFlow(t *testing.T, serverSegments int) *engine.Flow {
 	return flows[0]
 }
 
-// A long but healthy download must not be cut off by a fixed step cap: every
-// received server segment costs a driver step, so a flow with more than 10,000
-// server segments used to abort with "exceeded 10000 steps" mid-transfer.
+// driveDownload replays f through the same drive path a live replay uses.
+func driveDownload(t *testing.T, f *engine.Flow, r backend.Responder) (engine.Outcome, *backend.MockBackend) {
+	t.Helper()
+	b := backend.NewMock(r, wire.LinkEthernet, time.Unix(1700000000, 0))
+	out, _, err := defaultRunDependencies().drive(context.Background(), f, engine.Options{Seed: 7}, engine.ConvConfig{}, b)
+	if err != nil {
+		t.Fatalf("drive: %v", err)
+	}
+	return out, b
+}
+
+// A long but healthy download must not be cut off: every received server
+// segment costs a driver step, so a flow with more than 10,000 server
+// segments used to abort with "exceeded 10000 steps" mid-transfer.
 func TestDriveLargeDownloadReachesClose(t *testing.T) {
-	f := downloadFlow(t, 12000)
-	opts := engine.Options{Seed: 7}
-	peer := engine.NewMockPeer(f, engine.BehaviorCompliant, opts)
-	b := backend.NewMock(peer, wire.LinkEthernet, time.Unix(1700000000, 0))
-	out, _, err := defaultRunDependencies().drive(context.Background(), f, opts, engine.ConvConfig{}, b)
-	if err != nil || !out.Succeeded() {
-		t.Fatalf("large download did not complete: phase=%s aborted=%v reason=%q err=%v", out.Phase, out.Aborted, out.Reason, err)
+	f := downloadFlow(t, 12000, 100)
+	out, b := driveDownload(t, f, engine.NewMockPeer(f, engine.BehaviorCompliant, engine.Options{Seed: 7}))
+	if !out.Succeeded() {
+		t.Fatalf("large download did not complete: phase=%s reason=%q", out.Phase, out.Reason)
 	}
 	if b.Received() < 12000 {
 		t.Fatalf("expected at least 12000 server frames, got %d", b.Received())
 	}
 }
 
-// floodBackend models a peer that never lets the conversation progress: every
-// receive returns an unrelated frame, so the virtual clock never advances and
-// no timer can fire. Only the step budget can end the loop.
-type floodBackend struct {
-	*backend.MockBackend
-	frame []byte
+// mssPeer re-segments every server frame the wrapped peer emits into
+// mss-byte segments, as a live device does for a download a host captured
+// with TSO/GRO-coalesced segments.
+type mssPeer struct {
+	*engine.MockPeer
+	mss int
 }
 
-func (f *floodBackend) Recv(buf []byte, _ time.Duration) (int, bool, error) {
-	return copy(buf, f.frame), true, nil
-}
-
-func TestDriveStuckPeerStillTerminates(t *testing.T) {
-	f := downloadFlow(t, 10)
-	opts := engine.Options{Seed: 7}
-	b := &floodBackend{MockBackend: backend.NewMock(engine.NewMockPeer(f, engine.BehaviorCompliant, opts), wire.LinkEthernet, time.Unix(1700000000, 0))}
-	// An unrelated connection's frame: same hosts, different ports.
-	b.frame = append([]byte(nil), f.Packets[1].Rec.Data...)
-	p, err := wire.Parse(b.frame, wire.LinkEthernet)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p.SetSrcPort(9)
-	p.SetDstPort(9)
-	p.RecalcChecksums()
-
-	done := make(chan engine.Outcome, 1)
-	go func() {
-		out, _, _ := defaultRunDependencies().drive(context.Background(), f, opts, engine.ConvConfig{}, b)
-		done <- out
-	}()
-	select {
-	case out := <-done:
-		if !out.Aborted || !strings.Contains(out.Reason, "exceeded") {
-			t.Fatalf("stuck peer ended with phase=%s aborted=%v reason=%q, want a step-budget abort", out.Phase, out.Aborted, out.Reason)
+func (m mssPeer) OnSend(frame []byte, now time.Time) [][]byte {
+	var out [][]byte
+	for _, f := range m.MockPeer.OnSend(frame, now) {
+		p, err := wire.Parse(f, wire.LinkEthernet)
+		if err != nil || p.PayloadLen() <= m.mss {
+			out = append(out, f)
+			continue
 		}
-	case <-time.After(20 * time.Second):
-		t.Fatal("stuck peer was never bounded by the step budget")
+		payload := append([]byte(nil), p.Payload()[:p.PayloadLen()]...)
+		seq := p.Seq()
+		for off := 0; off < len(payload); off += m.mss {
+			end := min(off+m.mss, len(payload))
+			p.SetSeq(seq.AddDelta(uint32(off)))
+			out = append(out, p.RebuildWithPayload(payload[off:end]))
+		}
+	}
+	return out
+}
+
+// The number of steps depends on how the live device segments its data, not
+// on the capture's packet count: a 300 x 60 KB coalesced capture arrives as
+// over 12,000 live frames and must still complete.
+func TestDriveCoalescedDownloadReSegmentedLiveReachesClose(t *testing.T) {
+	f := downloadFlow(t, 300, 60000)
+	out, b := driveDownload(t, f, mssPeer{engine.NewMockPeer(f, engine.BehaviorCompliant, engine.Options{Seed: 7}), 1460})
+	if !out.Succeeded() {
+		t.Fatalf("coalesced download did not complete: phase=%s reason=%q", out.Phase, out.Reason)
+	}
+	if b.Received() < 12000 {
+		t.Fatalf("expected the device to re-segment into at least 12000 frames, got %d", b.Received())
+	}
+}
+
+// stalePeer delivers the start of the download, then answers every client
+// frame with a duplicate of a segment the client already has: an in-tuple
+// duplicate/ACK storm in which the virtual clock never advances, so no
+// retransmit timer can fire and only the idle-step limit ends the replay.
+type stalePeer struct {
+	*engine.MockPeer
+	stale []byte
+}
+
+func (s *stalePeer) OnSend(frame []byte, now time.Time) [][]byte {
+	if s.stale != nil {
+		return [][]byte{s.stale}
+	}
+	out := s.MockPeer.OnSend(frame, now)
+	for _, f := range out {
+		if p, err := wire.Parse(f, wire.LinkEthernet); err == nil && p.PayloadLen() > 0 {
+			s.stale = append([]byte(nil), f...)
+			return [][]byte{f, s.stale}
+		}
+	}
+	return out
+}
+
+func TestDriveStuckPeerStopsAfterIdleSteps(t *testing.T) {
+	f := downloadFlow(t, 10, 100)
+	peer := &stalePeer{MockPeer: engine.NewMockPeer(f, engine.BehaviorCompliant, engine.Options{Seed: 7})}
+	out, b := driveDownload(t, f, peer)
+	if peer.stale == nil {
+		t.Fatal("peer never reached the stuck state")
+	}
+	want := fmt.Sprintf("no progress in %d steps", maxIdleSteps)
+	if !out.Aborted || out.Reason != want {
+		t.Fatalf("stuck peer ended with phase=%s aborted=%v reason=%q, want %q", out.Phase, out.Aborted, out.Reason, want)
+	}
+	if got := b.Received(); got > maxIdleSteps+10 {
+		t.Fatalf("stuck peer consumed %d frames, want at most %d", got, maxIdleSteps+10)
 	}
 }

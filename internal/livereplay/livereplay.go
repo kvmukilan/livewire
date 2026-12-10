@@ -63,24 +63,18 @@ func defaultRunDependencies() runDependencies {
 			if err != nil {
 				return engine.Outcome{}, 0, err
 			}
-			out, err := engine.DriveContext(ctx, conv, b, stepBudget(flow))
+			out, err := engine.DriveContext(ctx, conv, b, maxIdleSteps)
 			return out, conv.LearnedServerISN(), err
 		},
 	}
 }
 
-// stepBudget bounds the engine's drive loop for flow. A step is one received
-// frame, one retransmit-timer expiry or one pacing wake, so a healthy replay
-// spends roughly one step per captured server segment plus a few for timers.
-// A fixed cap therefore aborted long transfers (a 12 MB download is >10,000
-// server segments) while they were progressing normally. Four steps per
-// captured packet leaves room for a device that re-segments every reply in
-// two, a pacing wake per client packet and retransmissions; the 10,000 floor
-// keeps the old allowance for small flows. A peer that floods frames without
-// advancing the conversation still exhausts the budget and is aborted.
-func stepBudget(flow *engine.Flow) int {
-	return 10000 + 4*len(flow.Packets)
-}
+// maxIdleSteps is how many received frames, timer expiries and pacing wakes
+// the engine tolerates in a row without the conversation advancing before it
+// aborts. Progress resets the count, so a transfer of any length completes no
+// matter how the live device segments it; a peer that keeps sending frames
+// without moving the exchange forward is still stopped.
+const maxIdleSteps = 10000
 
 // Result reports the outcome of a replay.
 type Result struct {

@@ -211,6 +211,23 @@ func (c *Conversation) Mismatches() []Mismatch {
 	return c.verify.all
 }
 
+// progressMark is a snapshot of how far the conversation has advanced. Every
+// field only moves forward, so any change between two snapshots means the
+// replay made progress: a phase change, a captured packet consumed, in-order
+// server bytes delivered, or client bytes acknowledged.
+type progressMark struct {
+	phase       Phase
+	ci          int
+	serverKnown bool
+	serverRcvd  units.Seq
+	una         units.Seq
+	peerFIN     bool
+}
+
+func (c *Conversation) progress() progressMark {
+	return progressMark{c.phase, c.ci, c.serverKnown, c.serverRcvd, c.sender.una, c.sender.peerFIN}
+}
+
 // Phase reports the current lifecycle phase.
 func (c *Conversation) Phase() Phase { return c.phase }
 

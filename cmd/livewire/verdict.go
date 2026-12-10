@@ -70,8 +70,8 @@ func plainReason(out engine.Outcome) string {
 		return "the device reset (refused) the connection"
 	case strings.Contains(r, "stalled"), strings.Contains(r, "retransmit"):
 		return "the device stopped responding partway through the exchange"
-	case strings.Contains(r, "exceeded"):
-		return "the exchange ran longer than expected and was stopped"
+	case strings.Contains(r, "no progress in"):
+		return "the device kept sending traffic without the exchange moving forward, so it was stopped"
 	case r == "":
 		return "the connection ended in state " + out.Phase.String()
 	default:
