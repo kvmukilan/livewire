@@ -1,6 +1,7 @@
 package replayintent
 
 import (
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -56,6 +57,22 @@ func TestSelectRejectsUnknownAndAmbiguousFingerprints(t *testing.T) {
 	}
 	if _, err := Select(trace, []string{"tcp-9"}, nil); err == nil || !strings.Contains(err.Error(), "unknown session") {
 		t.Fatalf("unknown ID accepted: %v", err)
+	} else if !strings.Contains(err.Error(), "sessions in this capture include "+trace.Sessions[0].ID) || !strings.Contains(err.Error(), "check -details") {
+		t.Fatalf("unknown ID error should name the sessions that exist and how to list them: %v", err)
+	}
+}
+
+func TestAvailableSessionsIsOrderedAndBounded(t *testing.T) {
+	if got := availableSessions(nil); got != "" {
+		t.Fatalf("no sessions should add nothing, got %q", got)
+	}
+	many := map[string]string{}
+	for i := 0; i < 12; i++ {
+		many[fmt.Sprintf("fp%02d", i)] = fmt.Sprintf("tcp-%d", i)
+	}
+	want := "sessions in this capture include tcp-0, tcp-1, tcp-2, tcp-3, tcp-4, tcp-5, tcp-6, tcp-7 and 4 more; "
+	if got := availableSessions(many); got != want {
+		t.Fatalf("availableSessions = %q, want %q", got, want)
 	}
 }
 

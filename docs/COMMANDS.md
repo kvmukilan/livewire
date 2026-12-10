@@ -553,7 +553,7 @@ Administrator or root.
 livewire version
 ```
 
-Prints the version. No options.
+Prints the version. No options. `livewire --version` prints the same line.
 
 ---
 

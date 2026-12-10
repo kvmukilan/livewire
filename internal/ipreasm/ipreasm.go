@@ -13,6 +13,10 @@ import (
 	"github.com/kvmukilan/livewire/internal/wire"
 )
 
+// maxIPLength is the largest value the IPv4 total-length and IPv6
+// payload-length fields can hold.
+const maxIPLength = 0xffff
+
 type fragKey struct {
 	src, dst [16]byte
 	id       uint16
@@ -116,11 +120,14 @@ func (b *buffer6) tryAssemble() ([]byte, bool) {
 	if !ok || b.prefix == nil {
 		return nil, false
 	}
-	frame := append(append([]byte(nil), b.prefix...), payload...)
-	frame[b.previousNextOff] = b.next
 	// IPv6 payload length includes unfragmentable extension headers after the
 	// fixed 40-byte header plus the reassembled fragmentable payload.
 	ext := len(b.prefix) - (b.l3Off + 40)
+	if ext+len(payload) > maxIPLength {
+		return nil, false // no 16-bit length can describe it; never emit a wrapped one
+	}
+	frame := append(append([]byte(nil), b.prefix...), payload...)
+	frame[b.previousNextOff] = b.next
 	binary.BigEndian.PutUint16(frame[b.l3Off+4:b.l3Off+6], uint16(ext+len(payload)))
 	if p, err := wire.Parse(frame, b.link); err == nil {
 		p.RecalcChecksums()
@@ -219,9 +226,14 @@ func (b *buffer) tryAssemble() ([]byte, bool) {
 		return nil, false
 	}
 
-	frame := append(append([]byte(nil), b.l2ip...), payload...)
 	// Fix IP total length, clear flags/offset, recompute checksums.
 	total := b.ihl + len(payload)
+	if total > maxIPLength {
+		// Fragments reaching past the 65535-byte datagram limit ("ping of
+		// death"). A wrapped length would present a truncated datagram as whole.
+		return nil, false
+	}
+	frame := append(append([]byte(nil), b.l2ip...), payload...)
 	binary.BigEndian.PutUint16(frame[b.l3Off+2:b.l3Off+4], uint16(total))
 	frame[b.l3Off+6], frame[b.l3Off+7] = 0, 0
 	if p, err := wire.Parse(frame, b.link); err == nil {

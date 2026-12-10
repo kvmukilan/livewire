@@ -59,6 +59,23 @@ livewire reproduce issue.pcap -i eth0          # stateless replay of the recorde
 livewire web                                   # the same workflow in a browser (HTTPS, opens itself)
 ```
 
+`eth0` is an example: `livewire ifaces` lists the connection names to pass to
+`-i` (on Windows, the full `\Device\NPF_{...}` value). Add `-dry-run` to `live`
+or `reproduce` to preview without sending anything, and run `livewire doctor`
+if you are not sure the machine is ready.
+
+No capture or device to hand? The repository ships a small Modbus capture that
+can be inspected and previewed straight away; [examples/](examples/README.md)
+also has a loopback server to replay it against:
+
+```sh
+livewire check examples/modbus-session.pcap -details
+livewire live examples/modbus-session.pcap -t 127.0.0.1 -dry-run
+```
+
+If a command is mistyped, Livewire names the closest command, option, or file
+and exits without sending.
+
 **`live` is stateful.** It creates fresh application connections, lets the OS
 maintain TCP state, and adapts supported protocol state to live responses. It
 reports checked response matches, differences, or incomplete exchanges, and

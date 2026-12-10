@@ -2,6 +2,124 @@
 
 All notable changes to Livewire are documented here.
 
+## [Unreleased]
+
+Accuracy, trust, usability and live-replay fixes on top of 1.5.0. Not yet
+qualified in the software-lab profile.
+
+### Behaviour changes to know about
+
+- Send the live target's address in `Host`, `Origin` and `Referer` when the
+  capture addressed the device by IP literal. Named hosts and other addresses
+  are untouched, `-set http.host=` still overrides, and HTTP inside TLS is not
+  retargeted yet.
+- Allow a device as long to answer as it took in the recording when no
+  `-response-timeout` is given (capped at 10 minutes). An explicit
+  `-response-timeout` remains a hard bound.
+- Ignore the per-exchange EDNS server cookie when comparing DNS answers in
+  lenient mode; strict comparison stays byte-exact.
+- `livewire --version`, `-version` and `-V` print the version and exit 0;
+  they previously exited 2 as an unknown command.
+
+### Accuracy
+
+- `compare` pairs every identical session first, so one changed session no
+  longer makes an unchanged session on the same port read as different.
+- Read the payload of frames captured with segmentation offload (IP length 0)
+  instead of treating them as empty, and compute correct checksums for
+  segments larger than 128 KiB.
+- Reassemble fragmented IPv6 datagrams whose fragmentable part starts with an
+  extension header.
+- IP fragments are no longer counted as bad transport checksums, and neither
+  `-fixcsum` nor `rewrite` corrupts the checksum of a fragmented datagram.
+- `rewrite` sequence shifting now moves SACK blocks and leaves the ack field
+  of segments without ACK untouched.
+- Drop and count fragment sets that exceed the 65535-byte datagram limit
+  instead of emitting a truncated datagram with a fresh valid checksum.
+- Open captures whose interface or file header declares snaplen 0, and reject
+  a pcapng Simple Packet Block that precedes any interface description
+  instead of loading it as an empty packet.
+- pcapng files written by Livewire declare a 262144-byte snaplen so large
+  offloaded frames load again.
+- Correct the IEC 60870-5-104 object layouts for protection-equipment events
+  (types 18, 19, 39, 40) and `P_AC_NA_1` (113), which previously fell back to
+  opaque comparison.
+
+### Trust
+
+- Support bundles redact the whole value of `Authorization`,
+  `Proxy-Authorization`, `Cookie` and `Set-Cookie` headers quoted in a report,
+  not only the first word, and redact fields and variables whose names contain
+  `cookie`, `api-key` or `passphrase`.
+- Support bundle creation refuses reports containing any PEM private key or
+  any NSS key-log line, including TLS 1.3 handshake, early and exporter
+  secrets.
+- A replay-state event that is refused is no longer written to the journal, so
+  the run can still be resumed.
+- Dashboard artifact downloads are served with a fixed content type instead of
+  one guessed from the file's bytes.
+- The dashboard sends `Cache-Control: no-store`, answers requests during
+  shutdown with an error instead of crashing the handler, and refuses upload
+  names containing invisible or text-reordering characters.
+- On Windows, SSH keys and TLS key logs uploaded through the dashboard get an
+  owner-only ACL.
+
+### TLS live replay
+
+- Decrypt captured TLS 1.2 sessions that use ChaCha20-Poly1305 or AES-CBC
+  suites (including encrypt-then-MAC) and DHE/PSK AES-GCM suites, which were
+  previously refused as unsupported.
+- Follow TLS 1.3 key updates when decrypting long-lived captured sessions.
+- Decrypt TLS 1.3 early data (0-RTT) and keep its secret when embedding
+  secrets in a recording.
+- Accept TLS key logs saved with a byte-order mark or as UTF-16, as written by
+  Windows PowerShell redirection.
+- Accept captured server names containing underscores.
+- Say when a live TLS replay fails because the server requires a client
+  certificate.
+- Explain why a captured TLS session cannot be decrypted: old protocol
+  version, renegotiation, unsupported suite by name, or a resumed session the
+  recorder logged no secret for.
+
+### Live replay of other protocols
+
+- HTTP: replay requests with an invalid percent-escape or a repeated `Host`
+  field instead of stopping before the request is sent; compare responses
+  that use `Transfer-Encoding: identity`; compare bodies in an unsupported
+  content coding (br, zstd) by their encoded bytes instead of reporting
+  identical responses as different; accept folded header lines.
+- MQTT: report a refused connection as matching when the recording was
+  refused the same way; replay packets a client sent before receiving
+  CONNACK; accept a broker PUBLISH that arrives before the acknowledgement the
+  recording shows ahead of it.
+- FTP: replay sessions that use MLSD, MLST, SITE, ABOR, ALLO and the
+  X-commands, with MLSD listings transferred and compared; keep each transfer
+  paired with its own recorded data after an earlier transfer is refused;
+  accept PASV replies without parentheses.
+
+### Ease of use
+
+- Failed commands add a hint: where a missing file was looked for and the
+  likely intended file, what a non-capture, empty or truncated file is, and
+  the closest option for a mistyped flag.
+- A missing `-i` points to `livewire ifaces`; a malformed `-t` address is
+  explained with an example; an unknown `-session` names the sessions the
+  capture does contain.
+- `doctor` next-step text no longer recommends `-mode`, and `livewire web`
+  prints how to stop the dashboard.
+- Dashboard: clearer connection-loss and validation errors with automatic
+  status retry, Esc no longer cancels when nothing is running, and the file
+  pickers have distinct accessible names.
+- README quick start explains connection names and adds a no-device example;
+  setup troubleshooting covers the new hints. The examples README no longer
+  mentions a `fuzz` command that does not exist.
+
+### Dependencies
+
+- Bump `golang.org/x/crypto` to 0.59.0, `golang.org/x/sys` to 0.50.0 and
+  `golang.org/x/term` to 0.48.0; bump `actions/setup-go` to 7.1.0 and
+  `actions/setup-node` to 7.2.0.
+
 ## [1.5.0] - 2026-11-27
 
 A guided HTTPS dashboard and a round of live-replay correctness fixes. This

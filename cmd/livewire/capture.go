@@ -52,7 +52,7 @@ func cmdCapture(args []string) (retErr error) {
 	}
 	if iface == "" || outPath == "" {
 		fs.Usage()
-		return fmt.Errorf("-i (which connection) and -o (where to save) are required")
+		return fmt.Errorf("-i (which connection) and -o (where to save) are required; run 'livewire ifaces' to list connection names")
 	}
 	if count < 0 {
 		return fmt.Errorf("-n cannot be negative")

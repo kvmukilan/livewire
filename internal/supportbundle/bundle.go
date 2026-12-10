@@ -52,6 +52,28 @@ type Options struct {
 
 var inlineSecret = regexp.MustCompile(`(?i)(authorization|proxy-authorization|password|passwd|token|secret|cookie)(\s*[:=]\s*)([^,;\s"\\]+)`)
 
+// headerSecret matches the HTTP headers whose whole value is a credential. The
+// secret in "Authorization: Bearer <token>" is the second word, and a Cookie
+// header holds one secret per ";"-separated pair, so the value is removed up to
+// the end of its line rather than up to the first separator.
+var headerSecret = regexp.MustCompile(`(?i)((?:proxy-)?authorization|(?:set-)?cookie2?)(\s*[:=]\s*)([^\r\n]+)`)
+
+// secretField extends the shared variable-name markers with names that carry a
+// credential in a report: "-set http.header.Cookie=..." and
+// "-set http.header.X-API-Key=..." are both valid replay variables.
+func secretField(name string) bool {
+	if runvars.IsSecret(name) {
+		return true
+	}
+	lower := strings.ToLower(name)
+	for _, marker := range []string{"cookie", "api-key", "passphrase"} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
 func Create(opts Options) (Manifest, error) {
 	if opts.ReportPath == "" && opts.ReportData == nil || opts.OutputPath == "" {
 		return Manifest{}, fmt.Errorf("support bundle: report and output paths are required")
@@ -132,7 +154,7 @@ func collectSecretValues(value any) []string {
 		switch value := value.(type) {
 		case map[string]any:
 			for key, child := range value {
-				if runvars.IsSecret(key) {
+				if secretField(key) {
 					if text, ok := child.(string); ok && text != "" && text != "[REDACTED]" {
 						secrets = append(secrets, text)
 					}
@@ -167,7 +189,7 @@ func readLimited(path string, limit int64) ([]byte, error) {
 func sanitizeMap(in map[string]any) map[string]any {
 	out := make(map[string]any, len(in))
 	for key, value := range in {
-		if runvars.IsSecret(key) {
+		if secretField(key) {
 			out[key] = "[REDACTED]"
 			continue
 		}
@@ -187,6 +209,7 @@ func sanitizeValue(value any) any {
 		}
 		return out
 	case string:
+		v = headerSecret.ReplaceAllString(v, "$1$2[REDACTED]")
 		return inlineSecret.ReplaceAllString(v, "$1$2[REDACTED]")
 	default:
 		return value
@@ -203,7 +226,10 @@ func ensureReportSections(report map[string]any) {
 
 func containsSecretMaterial(data []byte) bool {
 	text := strings.ToUpper(string(data))
-	for _, marker := range []string{"-----BEGIN PRIVATE KEY-----", "-----BEGIN OPENSSH PRIVATE KEY-----", "CLIENT_RANDOM ", "_TRAFFIC_SECRET_0 "} {
+	// "PRIVATE KEY-----" covers every PEM private-key label (PKCS#8, encrypted
+	// PKCS#8, RSA, EC, DSA and OpenSSH). The remaining markers are the NSS
+	// key-log labels: TLS 1.2 master secrets and each TLS 1.3 secret.
+	for _, marker := range []string{"PRIVATE KEY-----", "CLIENT_RANDOM ", "_TRAFFIC_SECRET_0 ", "_TRAFFIC_SECRET ", "EXPORTER_SECRET "} {
 		if strings.Contains(text, marker) {
 			return true
 		}

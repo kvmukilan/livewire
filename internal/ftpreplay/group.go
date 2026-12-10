@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/kvmukilan/livewire/internal/adapters"
 	"github.com/kvmukilan/livewire/internal/replay"
 )
 
@@ -52,7 +53,7 @@ func MatchDataSessions(trace *replay.Trace, control *replay.Session, script Scri
 						setEndpoint(parsed, turn.CapturedAt.PacketIndex)
 					}
 				}
-			case "LIST", "NLST", "RETR", "STOR", "APPE", "STOU":
+			case "LIST", "NLST", "MLSD", "RETR", "STOR", "APPE", "STOU":
 				expected = append(expected, expectation{endpoint: endpoint, after: negotiatedAt})
 				if !endpoint.IsValid() {
 					unresolved = append(unresolved, len(expected)-1)
@@ -73,6 +74,8 @@ func MatchDataSessions(trace *replay.Trace, control *replay.Session, script Scri
 	}
 	used := map[string]bool{control.ID: true}
 	var matched []*replay.Session
+	started := transferStarted(script.Turns)
+	refusedWithoutData := false
 	for i, want := range expected {
 		before := int(^uint(0) >> 1)
 		if i+1 < len(expected) {
@@ -91,11 +94,28 @@ func MatchDataSessions(trace *replay.Trace, control *replay.Session, script Scri
 		if len(candidates) > 1 {
 			return nil, fmt.Errorf("ftpreplay: ambiguous data sessions on port %d between capture packets %d and %d", want.endpoint.Port(), want.after, before)
 		}
+		if len(candidates) == 0 && i < len(started) && !started[i] {
+			// The captured server refused this transfer, so no data moved
+			// and the data connection may never have been opened.
+			refusedWithoutData = true
+			matched = append(matched, nil)
+			continue
+		}
 		if len(candidates) == 0 {
 			return nil, fmt.Errorf("ftpreplay: mapped %d of %d data sessions; no match for port %d after capture packet %d", len(matched), len(expected), want.endpoint.Port(), want.after)
 		}
 		used[candidates[0].ID] = true
 		matched = append(matched, candidates[0])
+	}
+	if refusedWithoutData {
+		// Callers receive only real sessions: one per started transfer.
+		kept := matched[:0]
+		for i, session := range matched {
+			if session != nil && i < len(started) && started[i] {
+				kept = append(kept, session)
+			}
+		}
+		return kept, nil
 	}
 	return matched, nil
 }
@@ -110,7 +130,7 @@ func dataSessionMatches(session, control *replay.Session, endpoint netip.AddrPor
 func capturedPassivePort(line string) (uint16, bool) {
 	start, end := strings.LastIndex(line, "("), strings.LastIndex(line, ")")
 	if start < 0 || end <= start {
-		return 0, false
+		return passivePort(line)
 	}
 	value := line[start+1 : end]
 	if strings.Contains(value, "|||") {
@@ -118,8 +138,13 @@ func capturedPassivePort(line string) (uint16, bool) {
 		port, err := strconv.ParseUint(parts[len(parts)-2], 10, 16)
 		return uint16(port), err == nil && port > 0
 	}
-	parts := strings.Split(value, ",")
-	if len(parts) != 6 {
+	return passivePort(line)
+}
+
+// passivePort reads the port of a PASV reply, with or without parentheses.
+func passivePort(line string) (uint16, bool) {
+	parts, ok := adapters.PASVTuple(line)
+	if !ok {
 		return 0, false
 	}
 	p1, err1 := strconv.ParseUint(strings.TrimSpace(parts[4]), 10, 8)

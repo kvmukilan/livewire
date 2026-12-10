@@ -244,6 +244,13 @@ func (p *Packet) parseIPv6() error {
 			nextOff = pos
 			next = b[pos]
 			pos += 8
+			if p.frag6Offset != 0 {
+				// Only the first fragment carries the headers that follow the
+				// Fragment header; here the next bytes are datagram payload.
+				p.proto = next
+				p.l3HdrLn = pos - o
+				return nil
+			}
 		case ext6HopByHop, ext6Routing, ext6DestOpts, ext6AH:
 			if len(b) < pos+2 {
 				return ErrShort
@@ -332,9 +339,17 @@ func (p *Packet) ipIndicatedL4Len() int {
 	switch {
 	case p.isV4:
 		total := int(binary.BigEndian.Uint16(b[p.l3Off+2 : p.l3Off+4]))
+		if total == 0 {
+			// Segmentation offload: the capture saw the frame before the NIC
+			// filled in the length, so the datagram runs to the end of the frame.
+			return len(b) - p.l4Off
+		}
 		n = total - p.l3HdrLn
 	case p.isV6:
 		payload := int(binary.BigEndian.Uint16(b[p.l3Off+4 : p.l3Off+6]))
+		if payload == 0 {
+			return len(b) - p.l4Off // segmentation offload, as for IPv4
+		}
 		n = payload - (p.l3HdrLn - 40) // subtract extension-header bytes
 	default:
 		return len(b) - p.l4Off

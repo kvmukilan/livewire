@@ -109,3 +109,88 @@ func equalBytes(a, b []byte) bool {
 	}
 	return true
 }
+
+// FragmentEdit carries what is needed to keep a fragmented datagram's
+// transport checksum valid across in-place edits of one of its fragments.
+type FragmentEdit struct {
+	p      *Packet
+	before uint16
+}
+
+// BeginFragmentEdit must be called before editing a frame in place. ok is
+// false when the frame holds a whole datagram, where RecalcChecksums is the
+// right tool. Otherwise edit the addresses, ports and TCP header fields and
+// then call Finish, which adjusts the stored transport checksum by exactly the
+// change made (RFC 1624) instead of recomputing it over an incomplete segment.
+func (p *Packet) BeginFragmentEdit() (edit FragmentEdit, ok bool) {
+	if !p.partialDatagram() {
+		return FragmentEdit{}, false
+	}
+	return FragmentEdit{p: p, before: p.fragmentCoveredSum()}, true
+}
+
+// Finish recomputes the IPv4 header checksum and, on a first fragment, carries
+// the edits made since BeginFragmentEdit into the transport checksum.
+func (e FragmentEdit) Finish() {
+	p := e.p
+	if p == nil {
+		return
+	}
+	p.recalcIPv4Header()
+	off, ok := p.fragmentChecksumOffset()
+	if !ok {
+		return
+	}
+	stored := binary.BigEndian.Uint16(p.Buf[off : off+2])
+	if p.isUDP && p.isV4 && stored == 0 {
+		return // checksum disabled by the sender
+	}
+	updated := checksumReplaceWord(stored, e.before, p.fragmentCoveredSum())
+	if p.isUDP && updated == 0 {
+		updated = 0xffff
+	}
+	binary.BigEndian.PutUint16(p.Buf[off:off+2], updated)
+}
+
+// fragmentChecksumOffset locates the transport checksum field when this frame
+// is the first fragment of a TCP, UDP or ICMP datagram and the field was captured.
+func (p *Packet) fragmentChecksumOffset() (int, bool) {
+	if p.FragmentOffset() != 0 {
+		return 0, false
+	}
+	var off int
+	switch {
+	case p.isTCP:
+		off = p.l4Off + 16
+	case p.isUDP:
+		off = p.l4Off + 6
+	case p.isICMP:
+		off = p.l4Off + 2
+	default:
+		return 0, false
+	}
+	if off+2 > p.l4Off+len(p.l4Segment()) {
+		return 0, false
+	}
+	return off, true
+}
+
+// fragmentCoveredSum is the folded ones-complement sum of everything in this
+// frame that the transport checksum covers, apart from the checksum itself:
+// the pseudo-header addresses and the transport bytes present.
+func (p *Packet) fragmentCoveredSum() uint16 {
+	off, ok := p.fragmentChecksumOffset()
+	if !ok {
+		return 0
+	}
+	var sum uint32
+	if !(p.isICMP && p.isV4) { // ICMPv4 has no pseudo-header
+		sum = sumBytes(p.srcIPBytes(), sum)
+		sum = sumBytes(p.dstIPBytes(), sum)
+	}
+	seg := p.l4Segment()
+	rel := off - p.l4Off // even, so both halves stay 16-bit aligned
+	sum = sumBytes(seg[:rel], sum)
+	sum = sumBytes(seg[rel+2:], sum)
+	return ^fold(sum)
+}

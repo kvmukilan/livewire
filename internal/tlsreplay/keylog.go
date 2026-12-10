@@ -10,11 +10,13 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"io"
 	"sort"
 	"strings"
+	"unicode/utf16"
 )
 
 // KeyLog holds NSS-format key material indexed by client random. TLS 1.2 uses
@@ -27,6 +29,10 @@ type KeyLog struct {
 // ParseKeyLog reads NSS SSLKEYLOGFILE lines, skipping comments and malformed lines.
 func ParseKeyLog(r io.Reader) (*KeyLog, error) {
 	kl := &KeyLog{entries: map[string]map[string][]byte{}}
+	r, err := keyLogText(r)
+	if err != nil {
+		return nil, err
+	}
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 	for sc.Scan() {
@@ -56,10 +62,48 @@ func ParseKeyLog(r io.Reader) (*KeyLog, error) {
 	return kl, sc.Err()
 }
 
+// keyLogText removes the byte-order mark some editors and shells put in front
+// of a key log, and converts UTF-16 (what Windows PowerShell redirection
+// writes) to the ASCII the NSS format uses. Without this the first line of a
+// UTF-8 file with a BOM carried an unknown label, and a UTF-16 file parsed as
+// empty, so matching secrets were reported as missing.
+func keyLogText(r io.Reader) (io.Reader, error) {
+	br := bufio.NewReader(r)
+	head, _ := br.Peek(3)
+	switch {
+	case bytes.HasPrefix(head, []byte{0xEF, 0xBB, 0xBF}):
+		_, _ = br.Discard(3)
+		return br, nil
+	case bytes.HasPrefix(head, []byte{0xFF, 0xFE}), bytes.HasPrefix(head, []byte{0xFE, 0xFF}):
+		raw, err := io.ReadAll(br)
+		if err != nil {
+			return nil, err
+		}
+		var order binary.ByteOrder = binary.LittleEndian
+		if raw[0] == 0xFE {
+			order = binary.BigEndian
+		}
+		raw = raw[2:]
+		units := make([]uint16, len(raw)/2)
+		for i := range units {
+			units[i] = order.Uint16(raw[2*i:])
+		}
+		return strings.NewReader(string(utf16.Decode(units))), nil
+	}
+	return br, nil
+}
+
 // ParseKeyLogStrict validates embedded capture secrets without silently
 // discarding malformed lines or accepting conflicting values for one key.
 // Diagnostics deliberately contain no key material or client random.
 func ParseKeyLogStrict(data []byte) (*KeyLog, error) {
+	text, err := keyLogText(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("embedded TLS secrets are not readable text")
+	}
+	if data, err = io.ReadAll(text); err != nil {
+		return nil, fmt.Errorf("embedded TLS secrets are not readable text")
+	}
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 4096), 1<<20)
 	seen := map[string][]byte{}
@@ -141,8 +185,10 @@ func (kl *KeyLog) FilterClientRandoms(hashes map[string]bool) ([]byte, int) {
 		for label, secret := range labels {
 			switch label {
 			case "CLIENT_RANDOM", "CLIENT_HANDSHAKE_TRAFFIC_SECRET", "SERVER_HANDSHAKE_TRAFFIC_SECRET", "CLIENT_TRAFFIC_SECRET_0", "SERVER_TRAFFIC_SECRET_0":
+			case "CLIENT_EARLY_TRAFFIC_SECRET":
+				// Protects the requests a resuming client sent as 0-RTT data.
 			default:
-				continue // Early-data and exporter secrets are not needed for replay.
+				continue // Exporter secrets are not needed for replay.
 			}
 			lines = append(lines, fmt.Sprintf("%s %s %x\n", label, random, secret))
 			included = true

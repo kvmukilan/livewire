@@ -162,17 +162,19 @@ Re-run `setcap` after replacing the binary — an upgrade clears it.
 
 ## Check it works
 
-Two commands, on either platform. Neither sends a packet, so they are safe to run
+Three commands, on either platform. None sends a packet, so they are safe to run
 anywhere.
 
 ```bash
 livewire version    # prints the version you downloaded
 livewire ifaces     # lists your network connections
+livewire doctor     # checks drivers, privileges and interfaces, with a next step for each finding
 ```
 
 ```powershell
 .\livewire.exe version
 .\livewire.exe ifaces
+.\livewire.exe doctor
 ```
 
 `version` proves the binary runs. `ifaces` proves packet access works — on
@@ -199,6 +201,10 @@ If that prints a packet summary and a replay assessment, you are ready.
 | The connection resets immediately | For a stateful packet TCP route, check RST suppression: WinDivert and elevation on Windows, `iptables` on Linux. Socket-based application routes do not use that guard. A reset from the *device* may be the real finding. |
 | `couldn't find a usable network connection` | Run `livewire ifaces` and pass one with `-i`. On Windows use the full `\Device\NPF_{...}` value, not a friendly name like `Ethernet 2`. |
 | `more than one network connection is possible` | Same fix — name one with `-i`. |
+| `cannot find the file specified` / `no such file or directory` | The capture path is wrong. The `Hint:` line under the error shows the folder Livewire looked in and, when a similarly named file is there, which one you probably meant. |
+| `unrecognized file magic` | The file is not a PCAP or PCAPNG capture. Unpack `.gz`/`.zip` archives first, or re-save from Wireshark with **File > Save As > pcapng**. |
+| `flag provided but not defined` | An option is mistyped. Livewire suggests the closest one; `livewire <command> -all-flags` lists them all. |
+| The dashboard says `Cannot reach Livewire` | The terminal window running `livewire web` was closed. Start it again and reload the page. |
 | Windows blocks the download or the exe | The release is Authenticode-unsigned. Verify `SHA256SUMS` and the GitHub provenance attestation, then allow the unknown publisher only if both match. |
 
 Still stuck? Run the command with `-details` and send us the output along with the

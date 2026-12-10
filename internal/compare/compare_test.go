@@ -138,3 +138,22 @@ func TestExcerptShowsWhereDataEnds(t *testing.T) {
 		t.Fatalf("long excerpt = %q", got)
 	}
 }
+
+// A recorded session with no identical counterpart must not claim, by
+// position, the actual session that is byte-identical to a later recording.
+func TestPairingKeepsIdenticalSessionsForTheirOwnRecording(t *testing.T) {
+	changed := exchange("udp-0", replay.TransportUDP, 4000, time.Millisecond, [2]string{"one", "1"})
+	stable := exchange("udp-1", replay.TransportUDP, 4000, time.Millisecond, [2]string{"two", "2"})
+	actualStable := exchange("udp-0", replay.TransportUDP, 4000, time.Millisecond, [2]string{"two", "2"})
+	actualChanged := exchange("udp-1", replay.TransportUDP, 4000, time.Millisecond, [2]string{"one", "ONE"})
+	report := Traces(trace(changed, stable), trace(actualStable, actualChanged), Options{})
+	if report.Summary.Matched != 1 || report.Summary.Different != 1 || report.Verdict != Different {
+		t.Fatalf("summary=%+v verdict=%s", report.Summary, report.Verdict)
+	}
+	if s := report.Sessions[0]; s.RecordedID != "udp-0" || s.ActualID != "udp-1" || s.Status != Different {
+		t.Fatalf("changed session=%+v", s)
+	}
+	if s := report.Sessions[1]; s.RecordedID != "udp-1" || s.ActualID != "udp-0" || s.Status != Matched {
+		t.Fatalf("stable session=%+v", s)
+	}
+}

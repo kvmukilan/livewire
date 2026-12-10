@@ -166,6 +166,67 @@ func checkedScript(turns []Turn, explicit, implicit bool) (Script, error) {
 
 type dataSetting struct{ protected, active bool }
 
+// transferStarted reports, for each captured transfer command in order,
+// whether the captured server opened the transfer with a 1xx reply. A refused
+// transfer moved no data and may have no data session in the capture.
+func transferStarted(turns []Turn) []bool {
+	var started []bool
+	var pending []int
+	for _, turn := range turns {
+		fields := strings.Fields(string(turn.Message.Raw))
+		if len(fields) == 0 {
+			continue
+		}
+		if turn.Direction == replay.ClientToServer {
+			if isTransferCommand(strings.ToUpper(fields[0])) {
+				pending = append(pending, len(started))
+				started = append(started, false)
+			} else {
+				pending = append(pending, -1)
+			}
+			continue
+		}
+		if len(pending) == 0 || len(fields[0]) < 3 {
+			continue
+		}
+		class := fields[0][0]
+		if class == '1' && pending[0] >= 0 {
+			started[pending[0]] = true
+		}
+		if class != '1' {
+			pending = pending[1:]
+		}
+	}
+	return started
+}
+
+// transferDataIndexes maps each captured transfer command to its entry in the
+// mapped data sessions, or -1 for a refused transfer that has none. The mapped
+// sessions hold either one session per transfer command or, when a refused
+// transfer left no data session behind, one per started transfer.
+func transferDataIndexes(turns []Turn, sessions int) ([]int, error) {
+	started := transferStarted(turns)
+	out := make([]int, len(started))
+	if sessions == len(started) {
+		for i := range out {
+			out[i] = i
+		}
+		return out, nil
+	}
+	next := 0
+	for i, ok := range started {
+		out[i] = -1
+		if ok {
+			out[i] = next
+			next++
+		}
+	}
+	if next != sessions {
+		return nil, fmt.Errorf("ftpreplay: %d data session(s) mapped for %d transfer command(s), %d of which the captured server started", sessions, len(started), next)
+	}
+	return out, nil
+}
+
 // transferSettings follows final control replies, so rejected PROT commands
 // never change protection and accepted PROT C applies only to later transfers.
 func transferSettings(turns []Turn) ([]dataSetting, error) {

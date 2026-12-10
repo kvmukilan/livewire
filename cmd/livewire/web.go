@@ -82,6 +82,9 @@ func cmdWeb(args []string) error {
 			return errors.Join(err, srv.Shutdown(context.Background()), listener.Close())
 		}
 	}
+	if _, err := fmt.Println("Leave this window open while you use the dashboard; press Ctrl-C here to stop it."); err != nil {
+		return errors.Join(err, srv.Shutdown(context.Background()), listener.Close())
+	}
 	if *unsafeListen {
 		if _, err := fmt.Println("WARNING: dashboard authentication is not configured; network clients with the session page can control privileged replay"); err != nil {
 			return errors.Join(err, srv.Shutdown(context.Background()), listener.Close())

@@ -126,27 +126,39 @@ func Traces(recorded, actual *replay.Trace, o Options) *Report {
 	}
 	report := &Report{}
 	used := make([]bool, len(actual.Sessions))
-	pair := func(rs *replay.Session) *replay.Session {
-		// Identical content is the strongest pairing; otherwise the same
-		// service is the best guess, in order of appearance.
+	// Identical content is the strongest pairing, so every recorded session
+	// claims its identical counterpart before any session is paired by service.
+	// Otherwise a changed session would take, by position, the actual session
+	// that reproduces a later recording exactly, and both would read different.
+	paired := make([]*replay.Session, len(recorded.Sessions))
+	actualFingerprints := make([]string, len(actual.Sessions))
+	for i, as := range actual.Sessions {
+		actualFingerprints[i] = as.Fingerprint()
+	}
+	for r, rs := range recorded.Sessions {
 		fingerprint := rs.Fingerprint()
 		for i, as := range actual.Sessions {
-			if !used[i] && as.Fingerprint() == fingerprint {
-				used[i] = true
-				return as
+			if !used[i] && actualFingerprints[i] == fingerprint {
+				used[i], paired[r] = true, as
+				break
 			}
+		}
+	}
+	// The rest pair with the same service, in order of appearance.
+	for r, rs := range recorded.Sessions {
+		if paired[r] != nil {
+			continue
 		}
 		for i, as := range actual.Sessions {
 			if !used[i] && as.Transport == rs.Transport && as.Server.Port == rs.Server.Port {
-				used[i] = true
-				return as
+				used[i], paired[r] = true, as
+				break
 			}
 		}
-		return nil
 	}
-	for _, rs := range recorded.Sessions {
+	for r, rs := range recorded.Sessions {
 		s := Session{RecordedID: rs.ID, Fingerprint: rs.Fingerprint(), Transport: rs.Transport, ServerPort: rs.Server.Port, Recorded: counts(rs)}
-		as := pair(rs)
+		as := paired[r]
 		if as == nil {
 			s.Status = Missing
 			report.Summary.Missing++

@@ -33,7 +33,9 @@ func NewNgWriter(w io.Writer, ifaces []NgInterface) (*NgWriter, error) {
 	}
 	for i := range nw.ifaces {
 		if nw.ifaces[i].SnapLen == 0 {
-			nw.ifaces[i].SnapLen = 65535
+			// Matches the classic writer and admits every frame the capture
+			// backends deliver, so the reader accepts what this writer wrote.
+			nw.ifaces[i].SnapLen = 262144
 		}
 		if err := nw.writeIDB(nw.ifaces[i]); err != nil {
 			return nil, err

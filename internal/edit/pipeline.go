@@ -52,6 +52,9 @@ func (r *Rules) PreTransform(buf []byte) []byte {
 // anything changed.
 func (r *Rules) Apply(p *wire.Packet) bool {
 	changed := false
+	// A fragment's transport checksum covers bytes held by its sibling
+	// fragments, so it is adjusted for the edits rather than recomputed.
+	fragment, isFragment := p.BeginFragmentEdit()
 
 	if r.SrcMAC != nil {
 		p.SetSrcMAC(*r.SrcMAC)
@@ -93,12 +96,21 @@ func (r *Rules) Apply(p *wire.Packet) bool {
 
 	if r.SeqShift != 0 && p.IsTCP() {
 		p.SetSeq(p.Seq().Add(r.SeqShift))
-		p.SetAck(p.AckNum().Add(r.SeqShift))
+		// The acknowledgement field and SACK edges name the peer's sequence
+		// space, which shifts by the same amount; without ACK the field is unused.
+		if p.HasFlags(wire.FlagACK) {
+			p.SetAck(p.AckNum().Add(r.SeqShift))
+		}
+		p.RewriteSACKEdges(func(edge uint32) uint32 { return edge + r.SeqShift })
 		changed = true
 	}
 
 	if changed {
-		p.RecalcChecksums()
+		if isFragment {
+			fragment.Finish()
+		} else {
+			p.RecalcChecksums()
+		}
 	}
 	return changed
 }

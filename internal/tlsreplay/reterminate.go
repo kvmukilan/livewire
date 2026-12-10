@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync/atomic"
 	"time"
 
 	"github.com/kvmukilan/livewire/internal/replay"
@@ -86,6 +87,25 @@ func ReTerminateContext(ctx context.Context, cfg ReTermConfig) (res *ReTermResul
 	}
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	// A server that insists on mutual TLS rejects the connection with a bare
+	// alert: during the handshake for TLS 1.2, but only on the first read after
+	// an apparently successful handshake for TLS 1.3. Note the server's
+	// certificate request so that failure can say what is actually missing.
+	var certificateRequested atomic.Bool
+	if cfg.TLSConfig.GetClientCertificate == nil && len(cfg.TLSConfig.Certificates) == 0 {
+		cfg.TLSConfig = cfg.TLSConfig.Clone()
+		cfg.TLSConfig.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+			certificateRequested.Store(true)
+			return &tls.Certificate{}, nil // present none, as without the callback
+		}
+	}
+	explain := func(err error) error {
+		var remote *net.OpError
+		if err != nil && certificateRequested.Load() && errors.As(err, &remote) && remote.Op == "remote error" {
+			return fmt.Errorf("%w (the server requested a TLS client certificate and none was presented; this target requires mutual TLS)", err)
+		}
+		return err
 	}
 	exchangeTimeout := cfg.ExchangeTimeout
 	if exchangeTimeout <= 0 {
@@ -179,7 +199,7 @@ func ReTerminateContext(ctx context.Context, cfg ReTermConfig) (res *ReTermResul
 		}
 	}
 	if err := conn.HandshakeContext(ctx); err != nil {
-		return nil, fmt.Errorf("tlsreplay: fresh handshake to %s failed: %w", cfg.Address, replayContextError(ctx, err))
+		return nil, fmt.Errorf("tlsreplay: fresh handshake to %s failed: %w", cfg.Address, explain(replayContextError(ctx, err)))
 	}
 	if err := conn.SetDeadline(time.Time{}); err != nil {
 		return nil, fmt.Errorf("tlsreplay: clear handshake deadline: %w", err)
@@ -222,7 +242,7 @@ func ReTerminateContext(ctx context.Context, cfg ReTermConfig) (res *ReTermResul
 			target := started.Add(msg.CapturedAt - captureBase)
 			if cfg.Adapter != nil {
 				if err := reader.WaitUntil(ctx, conn, cfg.Adapter, futureResponses, pendingPeers, cfg.State, target, exchangeTimeout); err != nil {
-					return res, fmt.Errorf("tlsreplay: waiting for message %d: %w", i, replayContextError(ctx, err))
+					return res, fmt.Errorf("tlsreplay: waiting for message %d: %w", i, explain(replayContextError(ctx, err)))
 				}
 			} else if err := waitUntil(ctx, target); err != nil {
 				return res, err
@@ -254,7 +274,7 @@ func ReTerminateContext(ctx context.Context, cfg ReTermConfig) (res *ReTermResul
 				return res, err
 			}
 			if err := replay.WriteStateContext(ctx, conn, data, cfg.State, exchangeTimeout); err != nil {
-				return res, fmt.Errorf("tlsreplay: writing client message %d: %w", i, replayContextError(ctx, err))
+				return res, fmt.Errorf("tlsreplay: writing client message %d: %w", i, explain(replayContextError(ctx, err)))
 			}
 			res.Requests++
 			if msg.Request != nil {
@@ -287,7 +307,7 @@ func ReTerminateContext(ctx context.Context, cfg ReTermConfig) (res *ReTermResul
 				}
 			}
 			if err != nil {
-				return res, fmt.Errorf("tlsreplay: reading server message %d: %w", i, replayContextError(ctx, err))
+				return res, fmt.Errorf("tlsreplay: reading server message %d: %w", i, explain(replayContextError(ctx, err)))
 			}
 			res.Responses = append(res.Responses, got)
 			if cfg.VerifyMode != replay.VerifyOff && cfg.Adapter != nil || cfg.Verify {

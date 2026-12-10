@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 
 	"github.com/kvmukilan/livewire/internal/wire"
@@ -46,6 +47,15 @@ func (l Limits) normalized() Limits {
 		d.MaxRecords = l.MaxRecords
 	}
 	return d
+}
+
+// unlimitedSnaplen is the effective snaplen of a capture that declares none:
+// the largest record these limits admit.
+func unlimitedSnaplen(l Limits) uint32 {
+	if uint64(l.MaxRecordBytes) > math.MaxUint32 {
+		return math.MaxUint32
+	}
+	return uint32(l.MaxRecordBytes)
 }
 
 // Capture contains a strictly loaded capture and its source metadata.

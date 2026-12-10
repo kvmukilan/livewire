@@ -242,43 +242,53 @@ func (s *Store) load() (int64, error) {
 	}
 }
 func (s *Store) apply(e Event) error {
+	commit, err := s.resolve(e)
+	if err != nil {
+		return err
+	}
+	commit()
+	return nil
+}
+
+// resolve validates an event against the current state without changing it and
+// returns the state change to make once the event is durable. Validation has to
+// come before the journal write: a record that is written and then refused
+// fails chain replay on every later open.
+func (s *Store) resolve(e Event) (func(), error) {
 	if e.Session == "" || len(e.Session) > 256 || e.Operation < 0 {
-		return fmt.Errorf("invalid journal event")
+		return nil, fmt.Errorf("invalid journal event")
 	}
 	p := s.progress[e.Session]
 	switch e.Kind {
 	case "evidence-partial", "evidence-published":
 		if e.Artifact == "" {
-			return fmt.Errorf("missing evidence reference")
+			return nil, fmt.Errorf("missing evidence reference")
 		}
-		s.artifacts = append(s.artifacts, e.Artifact)
-		return nil
+		return func() { s.artifacts = append(s.artifacts, e.Artifact) }, nil
 	case "resource-intent":
 		if e.Resource == nil {
-			return fmt.Errorf("missing resource")
+			return nil, fmt.Errorf("missing resource")
 		}
-		s.resources[e.Session] = *e.Resource
-		return nil
+		return func() { s.resources[e.Session] = *e.Resource }, nil
 	case "resource-released":
-		delete(s.resources, e.Session)
-		return nil
+		return func() { delete(s.resources, e.Session) }, nil
 	case "begin":
 		p.Started = true
 		p.Result = nil
 	case "intent":
 		if !p.Started {
-			return fmt.Errorf("intent before session")
+			return nil, fmt.Errorf("intent before session")
 		}
 		p.Uncertain = true
 		p.UncertainOperation = e.Operation
 	case "ack":
 		if !p.Started {
-			return fmt.Errorf("ack before session")
+			return nil, fmt.Errorf("ack before session")
 		}
 		p.LastConfirmed = e.Operation
 	case "finish":
 		if !p.Started || e.Result == nil {
-			return fmt.Errorf("invalid session completion")
+			return nil, fmt.Errorf("invalid session completion")
 		}
 		p.Result = e.Result
 		if e.Result.Completed {
@@ -286,10 +296,9 @@ func (s *Store) apply(e Event) error {
 			p.UncertainOperation = 0
 		}
 	default:
-		return fmt.Errorf("unknown journal event")
+		return nil, fmt.Errorf("unknown journal event")
 	}
-	s.progress[e.Session] = p
-	return nil
+	return func() { s.progress[e.Session] = p }, nil
 }
 
 func (s *Store) Owner() string {
@@ -330,6 +339,12 @@ func (s *Store) append(e Event) error {
 	if s.failure != nil {
 		return s.failure
 	}
+	// Nothing has been written yet, so a refused event leaves both the journal
+	// and this store usable.
+	commit, err := s.resolve(e)
+	if err != nil {
+		return err
+	}
 	r := record{Sequence: s.sequence + 1, Previous: s.previous, Event: e}
 	r.Hash = recordHash(r)
 	b, err := json.Marshal(r)
@@ -348,10 +363,7 @@ func (s *Store) append(e Event) error {
 		s.failure = fmt.Errorf("persist replay progress: %w", err)
 		return s.failure
 	}
-	if err = s.apply(e); err != nil {
-		s.failure = err
-		return err
-	}
+	commit()
 	s.sequence, s.previous = r.Sequence, r.Hash
 	return nil
 }

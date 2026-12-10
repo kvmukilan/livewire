@@ -13,6 +13,11 @@ func sumBytes(b []byte, carry uint32) uint32 {
 	i := 0
 	for ; i+1 < n; i += 2 {
 		sum += uint32(b[i])<<8 | uint32(b[i+1])
+		// Fold early so regions past 128 KiB (TSO frames, jumbograms) cannot
+		// overflow the accumulator and lose end-around carries.
+		if sum >= 0xffff0000 {
+			sum = (sum & 0xffff) + (sum >> 16)
+		}
 	}
 	if i < n { // odd trailing byte is padded on the right with zero
 		sum += uint32(b[i]) << 8

@@ -15,9 +15,19 @@ func PrepareDataSessions(control *replay.Session, script Script, sessions []*rep
 	if err != nil {
 		return nil, err
 	}
-	if control == nil || len(settings) != len(sessions) {
+	indexes, indexErr := transferDataIndexes(script.Turns, len(sessions))
+	if control == nil || indexErr != nil || len(indexes) != len(settings) {
 		return nil, fmt.Errorf("ftpreplay: control session and one protection setting per mapped transfer are required")
 	}
+	// A refused transfer may have no data session; keep each remaining
+	// session paired with the setting of the transfer command that owns it.
+	sessionSettings := make([]dataSetting, len(sessions))
+	for transfer, index := range indexes {
+		if index >= 0 {
+			sessionSettings[index] = settings[transfer]
+		}
+	}
+	settings = sessionSettings
 	prepared := make([]*replay.Session, 0, len(sessions))
 	for i, session := range sessions {
 		client, server, err := replay.TCPPayloadTimelines(session)

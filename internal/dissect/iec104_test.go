@@ -179,3 +179,35 @@ func TestIEC104ReadOnlyAndNames(t *testing.T) {
 		t.Fatal("end of initialisation is solicited")
 	}
 }
+
+// Protection-equipment events carry a 4-octet element (SPE or OCI, QDP and a
+// two-octet relay time) and P_AC_NA_1 carries a one-octet QPA.
+func TestIEC104ProtectionEventAndActivationLayouts(t *testing.T) {
+	asdu := func(typeID byte, info ...byte) IEC104 {
+		body := append([]byte{typeID, 1, 3, 0, 1, 0, 0x10, 0x20, 0x00}, info...)
+		raw := append([]byte{0x68, byte(4 + len(body)), 0, 0, 0, 0}, body...)
+		return ParseOrPanic(raw)
+	}
+	for _, tc := range []struct {
+		typeID        byte
+		element, time int
+	}{{18, 4, 3}, {19, 4, 3}, {39, 4, 7}, {40, 4, 7}, {113, 1, 0}} {
+		info := make([]byte, tc.element+tc.time)
+		for i := range info {
+			info[i] = byte(i + 1)
+		}
+		want := asdu(tc.typeID, info...)
+		objects, err := want.Objects()
+		if err != nil || len(objects) != 1 || objects[0].IOA != 0x2010 || len(objects[0].Element) != tc.element || len(objects[0].Time) != tc.time {
+			t.Fatalf("type %d objects=%+v err=%v", tc.typeID, objects, err)
+		}
+		if tc.time == 0 {
+			continue
+		}
+		later := append([]byte(nil), info...)
+		later[len(later)-1] ^= 0x55 // only the time tag moved
+		if diffs := CompareIEC104(want, asdu(tc.typeID, later...), false); len(diffs) != 0 {
+			t.Fatalf("type %d: time-tag drift reported as %+v", tc.typeID, diffs)
+		}
+	}
+}

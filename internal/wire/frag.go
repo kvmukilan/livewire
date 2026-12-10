@@ -56,6 +56,12 @@ func (p *Packet) IsFragment() bool {
 	return p.isV4 && (p.MoreFragments() || p.FragmentOffset() > 0)
 }
 
+// partialDatagram reports whether the frame carries only part of an IP
+// datagram: any IPv4 fragment, or an IPv6 fragment other than an atomic one.
+func (p *Packet) partialDatagram() bool {
+	return p.IsFragment() && (p.MoreFragments() || p.FragmentOffset() > 0)
+}
+
 // IPv6Fragment returns the fields needed to remove and reassemble an IPv6
 // Fragment extension header. headerOff and previousNextOff are frame offsets.
 func (p *Packet) IPv6Fragment() (id uint32, offset int, more bool, next uint8, headerOff, previousNextOff int, ok bool) {

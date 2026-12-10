@@ -136,9 +136,15 @@ func (p *Packet) dstIPBytes() []byte {
 
 // RecalcChecksums recomputes the IPv4 header checksum (if any) and the TCP/UDP/ICMP
 // checksum. Computed over IP-indicated lengths so trailing padding is excluded.
+// A fragment of a larger datagram keeps its transport checksum: that checksum
+// covers bytes carried by other fragments, so it cannot be recomputed here (see
+// BeginFragmentEdit for adjusting it after an edit).
 func (p *Packet) RecalcChecksums() {
 	p.recalcIPv4Header()
 	if !p.isTCP && !p.isUDP && !p.isICMP {
+		return
+	}
+	if p.partialDatagram() {
 		return
 	}
 	seg := p.l4Segment()
@@ -193,7 +199,9 @@ func (p *Packet) VerifyChecksums() (ipOK, l4OK bool) {
 		ipOK = fold(sumBytes(hdr, 0)) == 0
 	}
 	l4OK = true
-	if p.isTCP || p.isUDP || p.isICMP {
+	// A fragment holds only part of the datagram its transport checksum covers,
+	// so that checksum can be neither confirmed nor refuted from this frame.
+	if (p.isTCP || p.isUDP || p.isICMP) && !p.partialDatagram() {
 		seg := p.l4Segment()
 		if len(seg) >= 8 {
 			var pseudo uint32

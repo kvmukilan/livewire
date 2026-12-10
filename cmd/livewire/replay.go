@@ -216,7 +216,7 @@ func cmdStatelessReplayWithSender(command string, args []string, openSender func
 		return nil
 	}
 	if iface == "" {
-		return fmt.Errorf("-i is required to send (or pass -dry-run)")
+		return fmt.Errorf("-i <connection> is required to send; run 'livewire ifaces' to list connection names, or add -dry-run to preview without sending")
 	}
 
 	snd, err := openSender(iface)

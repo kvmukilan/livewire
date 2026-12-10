@@ -129,10 +129,15 @@ func RunContext(ctx context.Context, cfg Config) (result Result, retErr error) {
 	type pendingCommand struct {
 		name       string
 		protection *bool
+		transfer   int // ordinal among captured transfer commands, or -1
 	}
 	var pending []pendingCommand
 	protectData := false
-	dataIndex := 0
+	// Each captured transfer command owns one data session. Indexing by the
+	// command, not by the transfers the live server happens to start, keeps
+	// a later transfer on its own data after an earlier one is refused.
+	dataIndexes, dataIndexErr := transferDataIndexes(cfg.Script.Turns, len(cfg.Data))
+	transfers := 0
 	for i, turn := range cfg.Script.Turns {
 		if err := control.SetDeadline(time.Now().Add(cfg.Timeout)); err != nil {
 			return result, err
@@ -159,7 +164,12 @@ func RunContext(ctx context.Context, cfg Config) (result Result, retErr error) {
 				return result, fmt.Errorf("ftpreplay: write command %d: %w", i, err)
 			}
 			result.Commands++
-			pending = append(pending, pendingCommand{name: command, protection: requestedProtection(command, prepared)})
+			transfer := -1
+			if isTransferCommand(command) {
+				transfer = transfers
+				transfers++
+			}
+			pending = append(pending, pendingCommand{name: command, protection: requestedProtection(command, prepared), transfer: transfer})
 			cfg.Progress("FTP " + command)
 			continue
 		}
@@ -219,6 +229,12 @@ func RunContext(ctx context.Context, cfg Config) (result Result, retErr error) {
 			return result, fmt.Errorf("ftpreplay: target rejected captured PROT P; refusing an unprotected data transfer")
 		}
 		if isTransferCommand(replyCommand.name) && code/100 == 1 {
+			dataIndex := replyCommand.transfer
+			if dataIndexErr == nil {
+				if dataIndex = dataIndexes[replyCommand.transfer]; dataIndex < 0 {
+					return result, fmt.Errorf("ftpreplay: target started %s, which the captured server refused; the capture holds no data to compare", replyCommand.name)
+				}
+			}
 			if dataIndex >= len(cfg.Data) {
 				return result, fmt.Errorf("ftpreplay: no mapped data session for %s", replyCommand.name)
 			}
@@ -259,7 +275,6 @@ func RunContext(ctx context.Context, cfg Config) (result Result, retErr error) {
 				return result, err
 			}
 			result.Transfers = append(result.Transfers, transfer)
-			dataIndex++
 		}
 		if code/100 != 1 && len(pending) > 0 {
 			pending = pending[1:]
@@ -279,7 +294,7 @@ func RunContext(ctx context.Context, cfg Config) (result Result, retErr error) {
 
 func isTransferCommand(command string) bool {
 	switch command {
-	case "LIST", "NLST", "RETR", "STOR", "APPE", "STOU":
+	case "LIST", "NLST", "MLSD", "RETR", "STOR", "APPE", "STOU":
 		return true
 	default:
 		return false
@@ -345,10 +360,12 @@ func passiveTarget(reply []byte, remote net.Addr) (string, error) {
 		return "", err
 	}
 	start, end := strings.LastIndex(line, "("), strings.LastIndex(line, ")")
-	if start < 0 || end <= start {
+	value := ""
+	if start >= 0 && end > start {
+		value = line[start+1 : end]
+	} else if _, ok := adapters.PASVTuple(line); !ok {
 		return "", fmt.Errorf("ftpreplay: passive response has no endpoint")
 	}
-	value := line[start+1 : end]
 	if strings.Contains(value, "|||") {
 		parts := strings.Split(value, "|")
 		port, err := strconv.Atoi(parts[len(parts)-2])
@@ -357,8 +374,8 @@ func passiveTarget(reply []byte, remote net.Addr) (string, error) {
 		}
 		return net.JoinHostPort(host, strconv.Itoa(port)), nil
 	}
-	parts := strings.Split(value, ",")
-	if len(parts) != 6 {
+	parts, ok := adapters.PASVTuple(line)
+	if !ok {
 		return "", fmt.Errorf("ftpreplay: invalid PASV endpoint")
 	}
 	p1, err1 := strconv.Atoi(strings.TrimSpace(parts[4]))

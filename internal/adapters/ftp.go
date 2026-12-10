@@ -54,7 +54,9 @@ func (FTP) DiscoverGroups(trace *replay.Trace) []replay.SessionGroup {
 				used[candidates[0].ID] = true
 				group.RelatedSessionIDs = append(group.RelatedSessionIDs, candidates[0].ID)
 			case 0:
-				group.Blockers = append(group.Blockers, "FTP negotiation has no captured data session for "+want.endpoint.String())
+				if want.started {
+					group.Blockers = append(group.Blockers, "FTP negotiation has no captured data session for "+want.endpoint.String())
+				}
 			default:
 				group.Blockers = append(group.Blockers, "FTP data-session mapping is ambiguous for "+want.endpoint.String())
 			}
@@ -67,6 +69,20 @@ func (FTP) DiscoverGroups(trace *replay.Trace) []replay.SessionGroup {
 type ftpTransferExpectation struct {
 	endpoint netip.AddrPort
 	after    int
+	// started records that the captured server opened the transfer with a
+	// 1xx reply. A refused transfer (550 and the like) may have no data
+	// session at all: an active-mode server never connects back.
+	started bool
+}
+
+// ftpTransferCommand reports commands whose reply travels with a negotiated
+// data connection.
+func ftpTransferCommand(command string) bool {
+	switch command {
+	case "LIST", "NLST", "MLSD", "RETR", "STOR", "APPE", "STOU":
+		return true
+	}
+	return false
 }
 
 func ftpTransferExpectations(control *replay.Session) ([]ftpTransferExpectation, error) {
@@ -109,6 +125,7 @@ func ftpTransferExpectations(control *replay.Session) ([]ftpTransferExpectation,
 	var unresolved []int
 	var endpoint netip.AddrPort
 	negotiatedAt := -1
+	var pending []int // transfer index of each command awaiting its final reply, or -1
 	setEndpoint := func(parsed netip.AddrPort, at int) {
 		if len(unresolved) > 0 {
 			index := unresolved[0]
@@ -121,6 +138,14 @@ func ftpTransferExpectations(control *replay.Session) ([]ftpTransferExpectation,
 	for _, item := range timeline {
 		line := strings.TrimSpace(string(item.message.Raw))
 		if item.direction == replay.ServerToClient {
+			if class := intField(item.message, "class"); len(pending) > 0 {
+				if class == 1 && pending[0] >= 0 {
+					expected[pending[0]].started = true
+				}
+				if class != 1 {
+					pending = pending[1:]
+				}
+			}
 			if port, ok := parseEPSV(line); ok {
 				setEndpoint(netip.AddrPortFrom(control.Server.IP, port), item.point.PacketIndex)
 			} else if parsed, ok := parsePASV(line); ok {
@@ -132,20 +157,26 @@ func ftpTransferExpectations(control *replay.Session) ([]ftpTransferExpectation,
 		if len(fields) == 0 {
 			continue
 		}
-		switch strings.ToUpper(fields[0]) {
-		case "PORT":
+		command := strings.ToUpper(fields[0])
+		if ftpTransferCommand(command) {
+			pending = append(pending, len(expected))
+		} else {
+			pending = append(pending, -1)
+		}
+		switch {
+		case command == "PORT":
 			if len(fields) > 1 {
 				if parsed, ok := parsePORT(fields[1]); ok {
 					setEndpoint(parsed, item.point.PacketIndex)
 				}
 			}
-		case "EPRT":
+		case command == "EPRT":
 			if len(fields) > 1 {
 				if parsed, ok := parseEPRT(fields[1]); ok {
 					setEndpoint(parsed, item.point.PacketIndex)
 				}
 			}
-		case "LIST", "NLST", "RETR", "STOR", "APPE", "STOU":
+		case ftpTransferCommand(command):
 			expected = append(expected, ftpTransferExpectation{endpoint: endpoint, after: negotiatedAt})
 			if !endpoint.IsValid() {
 				unresolved = append(unresolved, len(expected)-1)
@@ -181,13 +212,30 @@ func parseEPSV(line string) (uint16, bool) {
 	return uint16(port), err == nil && port > 0
 }
 
-func parsePASV(line string) (netip.AddrPort, bool) {
-	start, end := strings.LastIndex(line, "("), strings.LastIndex(line, ")")
-	if start < 0 || end <= start {
-		return netip.AddrPort{}, false
+// PASVTuple returns the six h1,h2,h3,h4,p1,p2 fields of a passive-mode reply.
+// RFC 959 does not require the parentheses most servers print around them, and
+// some embedded servers omit them, so a 227 reply is also searched for a bare
+// tuple.
+func PASVTuple(line string) ([]string, bool) {
+	if start, end := strings.LastIndex(line, "("), strings.LastIndex(line, ")"); start >= 0 && end > start {
+		parts := strings.Split(line[start+1:end], ",")
+		return parts, len(parts) == 6
 	}
-	parts := strings.Split(line[start+1:end], ",")
-	if len(parts) != 6 {
+	if !strings.HasPrefix(line, "227") {
+		return nil, false
+	}
+	runs := strings.FieldsFunc(line[3:], func(r rune) bool { return (r < '0' || r > '9') && r != ',' })
+	for i := len(runs) - 1; i >= 0; i-- {
+		if parts := strings.Split(strings.Trim(runs[i], ","), ","); len(parts) == 6 {
+			return parts, true
+		}
+	}
+	return nil, false
+}
+
+func parsePASV(line string) (netip.AddrPort, bool) {
+	parts, ok := PASVTuple(line)
+	if !ok {
 		return netip.AddrPort{}, false
 	}
 	values := make([]uint64, 6)
@@ -371,6 +419,10 @@ func ftpCommand(line string) string {
 		"LIST", "NLST", "RETR", "STOR", "APPE", "STOU", "TYPE", "MODE", "STRU", "CWD", "PWD",
 		"CDUP", "DELE", "MKD", "RMD", "RNFR", "RNTO", "SIZE", "MDTM", "REST", "FEAT", "OPTS",
 		"SYST", "STAT", "HELP", "NOOP", "QUIT",
+		// Commands ordinary clients send that need no special handling here:
+		// RFC 3659 listings, RFC 775 X-commands, and common housekeeping.
+		"MLSD", "MLST", "ABOR", "ALLO", "REIN", "SITE", "SMNT", "CLNT", "LANG", "MFMT",
+		"XPWD", "XCWD", "XCUP", "XMKD", "XRMD",
 	} {
 		if command == known {
 			return command

@@ -1,7 +1,6 @@
 package adapters
 
 import (
-	"bufio"
 	"bytes"
 	"compress/gzip"
 	"compress/zlib"
@@ -9,8 +8,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -88,13 +89,21 @@ func httpMessageLen(data []byte, dir replay.Direction, responseTo string) (int, 
 		f["version"], f["status"] = parts[0], parts[1]
 	}
 	headers := map[string]string{}
+	folded := ""
 	for _, line := range lines[1:] {
+		if folded != "" && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")) {
+			// obs-fold (RFC 9112 section 5.2): a line that begins with
+			// whitespace continues the previous field value.
+			headers[folded] = strings.TrimSpace(headers[folded] + " " + strings.TrimSpace(line))
+			continue
+		}
 		k, v, ok := strings.Cut(line, ":")
 		if !ok {
 			return 0, nil, fmt.Errorf("http/1: malformed header")
 		}
 		name := strings.ToLower(strings.TrimSpace(k))
 		value := strings.TrimSpace(v)
+		folded = name
 		if previous, exists := headers[name]; exists {
 			if name == "content-length" && previous != value {
 				return 0, nil, fmt.Errorf("http/1: conflicting Content-Length fields")
@@ -238,6 +247,8 @@ func (HTTP) Prepare(dir replay.Direction, msg replay.Message, state *replay.Runt
 	}
 	if host := state.Variables["http.host"]; host != "" {
 		out = replaceHeader(out, "Host", host)
+	} else if dir == replay.ClientToServer {
+		out = retargetHTTPAuthority(out, state)
 	}
 	if dir == replay.ClientToServer {
 		if jar, ok := state.Protocol["http.cookies"].(http.CookieJar); ok {
@@ -274,6 +285,60 @@ func (HTTP) Prepare(dir replay.Direction, msg replay.Message, state *replay.Runt
 		}
 	}
 	return out, nil
+}
+
+// retargetHTTPAuthority rewrites a Host field that names the captured device
+// by IP address so that it names the live target instead, as a client that
+// connected to the target would. Origin and Referer fields pointing at the
+// same address follow, because devices compare them with Host to reject
+// cross-site requests. A Host field holding a name is left alone: the name
+// selects a virtual host and still means the same thing on the live target.
+// -set http.host=<value> overrides this.
+func retargetHTTPAuthority(raw []byte, state *replay.RuntimeState) []byte {
+	captured, _ := state.Protocol[replay.CapturedServerKey].(netip.AddrPort)
+	live, _ := state.Protocol[replay.LiveServerKey].(netip.AddrPort)
+	if !captured.IsValid() || !live.IsValid() || captured == live {
+		return raw
+	}
+	oldHost := httpHeaders(raw)["host"]
+	hostname, portText := oldHost, ""
+	if h, p, err := net.SplitHostPort(oldHost); err == nil {
+		hostname, portText = h, p
+	}
+	addr, err := netip.ParseAddr(strings.Trim(hostname, "[]"))
+	if err != nil || addr.Unmap() != captured.Addr() {
+		return raw
+	}
+	if portText != "" && portText != strconv.Itoa(int(captured.Port())) {
+		return raw
+	}
+	newHost := live.Addr().String()
+	if live.Addr().Is6() {
+		newHost = "[" + newHost + "]"
+	}
+	if portText != "" || live.Port() != captured.Port() {
+		newHost += ":" + strconv.Itoa(int(live.Port()))
+	}
+	if newHost == oldHost {
+		return raw
+	}
+	out := replaceHeader(raw, "Host", newHost)
+	headers := httpHeaders(out)
+	for _, name := range []string{"Origin", "Referer"} {
+		value := headers[strings.ToLower(name)]
+		scheme, rest, ok := strings.Cut(value, "://")
+		if !ok || !strings.HasPrefix(rest, oldHost) {
+			continue
+		}
+		if tail := rest[len(oldHost):]; tail == "" || tail[0] == '/' || tail[0] == '?' {
+			out = replaceHeader(out, name, scheme+"://"+newHost+tail)
+		}
+	}
+	if _, noted := state.Protocol["http.retargeted"]; !noted {
+		state.Protocol["http.retargeted"] = true
+		state.Transformations = append(state.Transformations, "http: Host "+oldHost+" retargeted to the live address "+newHost)
+	}
+	return out
 }
 
 // mergeCookies keeps the cookies the captured request carried, gives each the
@@ -350,10 +415,16 @@ func httpHeaders(raw []byte) map[string]string {
 		return out
 	}
 	lines := strings.Split(string(raw[:i]), "\r\n")
+	folded := ""
 	for _, line := range lines[1:] {
+		if folded != "" && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")) {
+			out[folded] = strings.TrimSpace(out[folded] + " " + strings.TrimSpace(line))
+			continue
+		}
 		key, value, ok := strings.Cut(line, ":")
 		if ok {
-			out[strings.ToLower(strings.TrimSpace(key))] = strings.TrimSpace(value)
+			folded = strings.ToLower(strings.TrimSpace(key))
+			out[folded] = strings.TrimSpace(value)
 		}
 	}
 	return out
@@ -405,41 +476,31 @@ func decodedHTTPBody(msg replay.Message) ([]byte, error) {
 	if noBody, _ := msg.Fields["noBody"].(bool); noBody {
 		return nil, nil
 	}
-	var body io.ReadCloser
-	var header http.Header
-	if strings.HasPrefix(string(msg.Raw), "HTTP/") {
-		r, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(msg.Raw)), nil)
-		if err != nil {
-			return nil, err
-		}
-		body, header = r.Body, r.Header
-	} else {
-		r, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(msg.Raw)))
-		if err != nil {
-			return nil, err
-		}
-		body, header = r.Body, r.Header
+	body, headers, err := httpTransferBody(msg.Raw)
+	if err != nil {
+		return nil, err
 	}
-	defer body.Close()
-	var reader io.Reader = body
-	switch strings.ToLower(header.Get("Content-Encoding")) {
+	var reader io.Reader = bytes.NewReader(body)
+	switch strings.ToLower(headers["content-encoding"]) {
 	case "", "identity":
-	case "gzip":
-		r, err := gzip.NewReader(body)
+	case "gzip", "x-gzip":
+		r, err := gzip.NewReader(reader)
 		if err != nil {
 			return nil, err
 		}
 		defer r.Close()
 		reader = r
 	case "deflate":
-		r, err := zlib.NewReader(body)
+		r, err := zlib.NewReader(reader)
 		if err != nil {
 			return nil, err
 		}
 		defer r.Close()
 		reader = r
 	default:
-		return nil, fmt.Errorf("unsupported Content-Encoding")
+		// A coding Livewire cannot decode (br, zstd, ...) is compared in its
+		// encoded form. Identical bytes are still the same body; refusing to
+		// compare would report a byte-identical response as different.
 	}
 	b, err := io.ReadAll(io.LimitReader(reader, maxRuleFrame+1))
 	if len(b) > maxRuleFrame {
@@ -448,23 +509,109 @@ func decodedHTTPBody(msg replay.Message) ([]byte, error) {
 	return b, err
 }
 
-func requestURL(raw []byte, state *replay.RuntimeState) (*url.URL, error) {
-	r, err := http.ReadRequest(bufio.NewReader(bytes.NewReader(raw)))
-	if err != nil {
-		return nil, err
+// httpTransferBody returns the message body with its transfer framing removed.
+// It follows the adapter's own framing rules rather than net/http's parser, so
+// a message the adapter accepted and replayed can always be compared: devices
+// send header blocks (Transfer-Encoding: identity, odd field names, duplicate
+// Host) that net/http rejects outright.
+func httpTransferBody(raw []byte) ([]byte, map[string]string, error) {
+	headers := httpHeaders(raw)
+	body := httpBodyBytes(raw)
+	if codings := strings.Split(strings.ToLower(headers["transfer-encoding"]), ","); strings.TrimSpace(codings[len(codings)-1]) == "chunked" {
+		decoded, err := dechunk(body)
+		return decoded, headers, err
 	}
-	r.Body.Close()
-	u := *r.URL
+	if headers["transfer-encoding"] == "" {
+		if value, exists := headers["content-length"]; exists {
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return nil, nil, fmt.Errorf("http/1: invalid Content-Length %q", value)
+			}
+			if n > len(body) {
+				return nil, nil, io.ErrUnexpectedEOF
+			}
+			body = body[:n]
+		}
+	}
+	return body, headers, nil
+}
+
+func dechunk(body []byte) ([]byte, error) {
+	var out []byte
+	for off := 0; ; {
+		i := bytes.Index(body[off:], []byte("\r\n"))
+		if i < 0 {
+			return nil, io.ErrUnexpectedEOF
+		}
+		line := string(body[off : off+i])
+		if semi := strings.IndexByte(line, ';'); semi >= 0 {
+			line = line[:semi]
+		}
+		n, err := strconv.ParseUint(strings.TrimSpace(line), 16, 64)
+		if err != nil || n > maxRuleFrame {
+			return nil, fmt.Errorf("http/1: malformed or oversized chunk")
+		}
+		off += i + 2
+		if n == 0 {
+			return out, nil
+		}
+		if uint64(len(body)-off) < n {
+			return nil, io.ErrUnexpectedEOF
+		}
+		out = append(out, body[off:off+int(n)]...)
+		off += int(n)
+		if bytes.HasPrefix(body[off:], []byte("\r\n")) {
+			off += 2
+		}
+	}
+}
+
+// requestURL names the resource a request addresses, for cookie scoping. It
+// reads the request line and Host field directly: a request the adapter can
+// frame and send must not be refused because net/http would not have accepted
+// it (an invalid percent-escape in the path, a repeated Host field).
+func requestURL(raw []byte, state *replay.RuntimeState) (*url.URL, error) {
+	line, _, _ := bytes.Cut(raw, []byte("\r\n"))
+	parts := strings.SplitN(string(line), " ", 3)
+	if len(parts) != 3 {
+		return nil, fmt.Errorf("http/1: malformed request line")
+	}
+	target := parts[1]
+	u, err := url.ParseRequestURI(target)
+	if err != nil || u.Scheme != "" && u.Host == "" {
+		path, _, _ := strings.Cut(target, "?")
+		if !strings.HasPrefix(path, "/") {
+			path = "/"
+		}
+		u = &url.URL{Path: path}
+	}
 	if u.Scheme == "" {
 		u.Scheme = "http"
-		if s, ok := state.Protocol["http.scheme"].(string); ok {
-			u.Scheme = s
+		if state != nil {
+			if s, ok := state.Protocol["http.scheme"].(string); ok {
+				u.Scheme = s
+			}
 		}
 	}
 	if u.Host == "" {
-		u.Host = r.Host
+		u.Host = httpHeaders(raw)["host"]
 	}
-	return &u, nil
+	return u, nil
+}
+
+// httpSetCookies parses the Set-Cookie fields of a response head.
+func httpSetCookies(raw []byte) []*http.Cookie {
+	head, _, ok := bytes.Cut(raw, []byte("\r\n\r\n"))
+	if !ok {
+		return nil
+	}
+	header := http.Header{}
+	for _, line := range strings.Split(string(head), "\r\n")[1:] {
+		if key, value, ok := strings.Cut(line, ":"); ok && strings.EqualFold(strings.TrimSpace(key), "Set-Cookie") {
+			header.Add("Set-Cookie", strings.TrimSpace(value))
+		}
+	}
+	return (&http.Response{Header: header}).Cookies()
 }
 
 func (HTTP) Observe(dir replay.Direction, _, actual replay.Message, state *replay.RuntimeState) error {
@@ -481,12 +628,8 @@ func (HTTP) Observe(dir replay.Direction, _, actual replay.Message, state *repla
 		return nil
 	}
 	state.Protocol["http.requests"] = queue[1:]
-	r, err := http.ReadResponse(bufio.NewReader(bytes.NewReader(actual.Raw)), nil)
-	if err != nil {
-		return err
-	}
-	r.Body.Close()
-	if len(r.Cookies()) == 0 {
+	cookies := httpSetCookies(actual.Raw)
+	if len(cookies) == 0 {
 		return nil
 	}
 	jar, ok := state.Protocol["http.cookies"].(http.CookieJar)
@@ -494,7 +637,7 @@ func (HTTP) Observe(dir replay.Direction, _, actual replay.Message, state *repla
 		jar, _ = cookiejar.New(nil)
 		state.Protocol["http.cookies"] = jar
 	}
-	jar.SetCookies(queue[0], r.Cookies())
+	jar.SetCookies(queue[0], cookies)
 	state.Transformations = append(state.Transformations, "http: cookies learned from live response")
 	return nil
 }
