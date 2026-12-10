@@ -94,7 +94,7 @@ protected channel.
 Release publication requires:
 
 - module verification, unit tests, vet, and the race detector;
-- Go 1.26.7 (the release builder) and Go 1.27.x;
+- Go 1.26.11 (the release builder) and Go 1.27.x;
 - Linux amd64/arm64 and Windows amd64 builds;
 - `govulncheck`, `staticcheck`, high-confidence `gosec`, race, shuffled/repeated,
   fuzz-smoke, package coverage, Windows-runtime, and cross-build gates;

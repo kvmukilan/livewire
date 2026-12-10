@@ -4,13 +4,12 @@ Copy-paste instructions to get Livewire working on a machine that has nothing
 installed. Pick your operating system, run the blocks in order, then confirm with
 [Check it works](#check-it-works).
 
-The download blocks target **1.5.1** on the
-[Releases page](https://github.com/kvmukilan/livewire/releases). If that release
-is not available yet, use **1.0.1** and its
-[1.0.1 command reference](https://github.com/kvmukilan/livewire/blob/v1.0.1/docs/COMMANDS.md)
-with that binary: in 1.0.1, `reproduce` still invokes application replay and
-`replay` is the stateless command. Do not apply the 1.1 command migration to an
-older executable.
+The download blocks target **1.3.0**, the latest release with published
+binaries on the [Releases page](https://github.com/kvmukilan/livewire/releases).
+Newer tags (1.5.x) are source-only so far: to run one, use
+[Build from source](#build-from-source). This page follows the current source
+tree; for the exact 1.3.0 command set see the
+[1.3.0 command reference](https://github.com/kvmukilan/livewire/blob/v1.3.0/docs/COMMANDS.md).
 For replay intent and a preview before sending, start with [WORKFLOW.md](WORKFLOW.md).
 Once it runs, [COMMANDS.md](COMMANDS.md) explains every command.
 
@@ -33,7 +32,7 @@ Socket-based application replay, including HTTP/TLS/FTP/SSH, needs neither drive
 Open **PowerShell** (a normal one is fine for this step) and paste:
 
 ```powershell
-$Version = "1.5.1"
+$Version = "1.3.0"
 $Release = "https://github.com/kvmukilan/livewire/releases/download/v$Version"
 New-Item -ItemType Directory -Force C:\livewire | Out-Null
 Set-Location C:\livewire
@@ -115,7 +114,7 @@ to list them, and paste the whole `\Device\NPF_{...}` value:
 ### 1. Download it
 
 ```bash
-VERSION=1.5.1
+VERSION=1.3.0
 curl -fsSLO "https://github.com/kvmukilan/livewire/releases/download/v$VERSION/livewire-$VERSION-linux-amd64"
 curl -fsSLO "https://github.com/kvmukilan/livewire/releases/download/v$VERSION/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS
@@ -216,7 +215,7 @@ report file.
 
 Only needed if you are changing Livewire. Compatibility starts at **Go 1.26.11**,
 which is also the toolchain the official artifacts are reproducibly built with.
-[CONTRIBUTING.md](https://github.com/kvmukilan/livewire/blob/v1.0.1/CONTRIBUTING.md) covers the full developer workflow.
+[CONTRIBUTING.md](../CONTRIBUTING.md) covers the full developer workflow.
 
 ```bash
 git clone https://github.com/kvmukilan/livewire.git

@@ -28,10 +28,10 @@ winget validate --manifest packaging\winget\manifests\k\kvmukilan\livewire\1.3.0
 winget install --manifest packaging\winget\manifests\k\kvmukilan\livewire\1.3.0   # needs "Enable local manifest files" in winget settings
 ```
 
-The first submission, `New package: kvmukilan.livewire version 1.2.0`, is
-[microsoft/winget-pkgs#452769](https://github.com/microsoft/winget-pkgs/pull/452769). After it merges, submit
-1.3.0 as a version update: copy the three YAML files into a fork under `manifests/k/kvmukilan/livewire/1.3.0/`
-and open a PR titled `New version: kvmukilan.livewire version 1.3.0`.
+Livewire is not in winget-pkgs yet, so `winget install kvmukilan.livewire` does not work. The first
+submission (1.2.0, [microsoft/winget-pkgs#452769](https://github.com/microsoft/winget-pkgs/pull/452769)) was
+closed without merging. Submit 1.3.0 as the first package: copy the three YAML files into a fork under
+`manifests/k/kvmukilan/livewire/1.3.0/` and open a PR titled `New package: kvmukilan.livewire version 1.3.0`.
 The binary is unsigned (see `WINDOWS-UNSIGNED.txt` in the release); winget accepts unsigned portable packages,
 but SmartScreen may warn on first run. Future versions can be submitted with
 `wingetcreate update kvmukilan.livewire --version <ver> --urls <zip-url> --submit`.

@@ -23,6 +23,12 @@ loopback. It answers function 3 (read holding registers) and function 6 (write
 single register) on unit 1, over a 64-register map standing in for a small
 process: tank level, setpoint, pump state, pressure.
 
+The commands below assume a clone of this repository
+(`git clone https://github.com/kvmukilan/livewire.git`); release downloads do not
+include `examples/`. On Linux, port 502 is privileged and the interpreter is
+usually `python3`, so start the server with
+`sudo python3 examples/modbus_lab.py server`.
+
 To replay the capture against it:
 
 ```sh
@@ -44,7 +50,9 @@ TCP port.
 
 If the register the capture writes has already been changed, the replay instead
 reports `matched=false` and names the differing values, which is the more useful
-case: it tells you what drifted rather than only that something did.
+case: it tells you what drifted rather than only that something did. The capture
+itself writes that register, so a second replay against the same server reports
+`matched=false`; restart the server to reset its registers.
 
 ## Provenance
 

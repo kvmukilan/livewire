@@ -1,7 +1,7 @@
 # Contributing
 
-Livewire has one application Go module with no cgo. Go 1.26.7 or newer builds it. Release
-artifacts are built with Go 1.26.7, and CI also tests the current 1.27.x.
+Livewire has one application Go module with no cgo. Go 1.26.11 or newer builds it. Release
+artifacts are built with Go 1.26.11, and CI also tests the current 1.27.x.
 
 ## Build and test
 
@@ -13,8 +13,9 @@ go run ./scripts/task check   # build, vet, test, dashboard tests, lint
 `go run ./scripts/task` lists every target. `all` runs the same gates CI runs
 on every push: the race detector, shuffled tests, fuzz smoke, coverage floors,
 and the regression corpus. Analysis tool versions are pinned in
-`scripts/task/main.go` and nowhere else. The dashboard tests need Node.js;
-everything else needs only Go.
+`scripts/task/main.go` and nowhere else. The dashboard tests need Node.js and
+the `python-tests` target (part of `check` and `all`) needs Python 3.11 or
+newer; everything else needs only Go.
 
 ## Layout
 
@@ -47,9 +48,11 @@ everything else needs only Go.
 Releases are cut from a tag. Before tagging:
 
 1. Add the version section to `CHANGELOG.md`.
-2. Set the version in `internal/buildinfo/buildinfo.go` and the release named at
-   the top of each download block in `docs/SETUP.md`.
-3. On Windows with Go 1.26.7, run `./scripts/release.ps1 -Version <x.y.z>`. It
+2. Set the version in `internal/buildinfo/buildinfo.go`. Once the release's
+   binaries are published, point the download blocks in `docs/SETUP.md` and the
+   README's Install section at it, and update their "latest release with
+   binaries" notes; until then they must name a release whose assets exist.
+3. On Windows with Go 1.26.11, run `./scripts/release.ps1 -Version <x.y.z>`. It
    writes `dist/v<x.y.z>/`. Commit only `SHA256SUMS` and the SBOM from it; the
    binaries are ignored.
 4. Push the tag. The release workflow rebuilds every artifact, proves the
