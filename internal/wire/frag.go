@@ -57,9 +57,10 @@ func (p *Packet) IsFragment() bool {
 }
 
 // partialDatagram reports whether the frame carries only part of an IP
-// datagram: any IPv4 fragment, or an IPv6 fragment other than an atomic one.
+// datagram: any IPv4 fragment, an IPv6 fragment other than an atomic one, or
+// a datagram whose capture was cut short (snaplen) before its IP length.
 func (p *Packet) partialDatagram() bool {
-	return p.IsFragment() && (p.MoreFragments() || p.FragmentOffset() > 0)
+	return p.l4Cut || p.IsFragment() && (p.MoreFragments() || p.FragmentOffset() > 0)
 }
 
 // IPv6Fragment returns the fields needed to remove and reassemble an IPv6
