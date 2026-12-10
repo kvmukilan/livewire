@@ -70,6 +70,9 @@ type Store struct {
 	failure   error
 	resources map[string]Resource
 	artifacts []string
+	// created records that Open made dir, so a run that fails before it
+	// journals anything can give the name back for the next attempt.
+	created bool
 }
 
 func Digest(value any) (string, error) {
@@ -95,6 +98,12 @@ func Open(dir string, manifest Manifest, resume, preview bool) (store *Store, re
 			return nil, err
 		}
 	}
+	s := &Store{dir: dir, progress: map[string]Progress{}, resources: map[string]Resource{}, created: !resume}
+	defer func() {
+		if retErr != nil {
+			s.CloseDiscardingUnused()
+		}
+	}()
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return nil, err
@@ -102,12 +111,6 @@ func Open(dir string, manifest Manifest, resume, preview bool) (store *Store, re
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return nil, fmt.Errorf("state path must be a real directory")
 	}
-	s := &Store{dir: dir, progress: map[string]Progress{}, resources: map[string]Resource{}}
-	defer func() {
-		if retErr != nil {
-			s.Close()
-		}
-	}()
 	lockPath := filepath.Join(dir, "run.lock")
 	if err := regularOrMissing(lockPath); err != nil {
 		return nil, err
@@ -428,6 +431,32 @@ func (s *Store) Progress() map[string]Progress {
 	}
 	return out
 }
+
+// CloseDiscardingUnused closes the store and, when Open created its directory
+// and no event has been journaled since, removes the directory again. A run
+// that fails before replay starts then leaves nothing that blocks reusing the
+// same -state-dir. A directory that existed before Open is only closed.
+func (s *Store) CloseDiscardingUnused() error {
+	err := s.Close()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.created || s.sequence != 0 {
+		return err
+	}
+	s.created = false
+	var errs []error
+	for _, name := range []string{"journal.jsonl", "manifest.json", "run.lock"} {
+		if e := os.Remove(filepath.Join(s.dir, name)); e != nil && !errors.Is(e, os.ErrNotExist) {
+			errs = append(errs, e)
+		}
+	}
+	// os.Remove refuses a directory that still holds anything else.
+	if e := os.Remove(s.dir); e != nil && !errors.Is(e, os.ErrNotExist) {
+		errs = append(errs, e)
+	}
+	return errors.Join(append([]error{err}, errs...)...)
+}
+
 func (s *Store) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

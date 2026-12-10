@@ -97,6 +97,19 @@ func (o *executionFlags) openState(captureDigest string, configuration any, prev
 	return err
 }
 
+// closeState closes the run state. A command that failed before journaling any
+// replay event also removes the -state-dir it created, so the operator can
+// retry with the same directory; -resume state and older directories are kept.
+func (o *executionFlags) closeState(failed bool) error {
+	if o.journal == nil {
+		return nil
+	}
+	if failed {
+		return o.journal.CloseDiscardingUnused()
+	}
+	return o.journal.Close()
+}
+
 // incompleteExitError makes a replay that could not run to the end a failed
 // command on every route. A difference from the recording is a finding and
 // stays a success unless -strict-exit asks otherwise; an exchange that did not

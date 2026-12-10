@@ -148,3 +148,35 @@ func TestPreviewDoesNotMutateAndFailedWritesStop(t *testing.T) {
 	}
 	s.Close()
 }
+
+func TestCloseDiscardingUnusedKeepsJournaledAndResumedState(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "run")
+	s, e := Open(dir, testManifest(), false, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = s.CloseDiscardingUnused(); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = os.Lstat(dir); !os.IsNotExist(e) {
+		t.Fatalf("unused new state directory was kept: %v", e)
+	}
+	if s, e = Open(dir, testManifest(), false, false); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.Begin("1/tcp-0", false); e != nil {
+		t.Fatal(e)
+	}
+	if e = s.CloseDiscardingUnused(); e != nil {
+		t.Fatal(e)
+	}
+	if s, e = Open(dir, testManifest(), true, false); e != nil {
+		t.Fatalf("journaled state was discarded: %v", e)
+	}
+	if e = s.CloseDiscardingUnused(); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = os.Stat(filepath.Join(dir, "journal.jsonl")); e != nil {
+		t.Fatalf("resumed state was discarded: %v", e)
+	}
+}
