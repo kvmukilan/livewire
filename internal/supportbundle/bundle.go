@@ -74,6 +74,24 @@ func secretField(name string) bool {
 	return false
 }
 
+// enumMetadata lists report fields whose names match a secret marker but whose
+// values are a fixed enumeration describing where secrets came from, never the
+// secrets themselves. Redacting them hides diagnostics and, because collected
+// secret values are scrubbed from every string, erases common words such as
+// "none" throughout the report. A value outside the enumeration stays redacted.
+var enumMetadata = map[string]map[string]bool{
+	"tlssecretssource": {"none": true, "embedded": true, "external": true},
+}
+
+// redactField reports whether a field's value must be treated as a secret.
+func redactField(name string, value any) bool {
+	if !secretField(name) {
+		return false
+	}
+	text, ok := value.(string)
+	return !ok || !enumMetadata[strings.ToLower(name)][text]
+}
+
 func Create(opts Options) (Manifest, error) {
 	if opts.ReportPath == "" && opts.ReportData == nil || opts.OutputPath == "" {
 		return Manifest{}, fmt.Errorf("support bundle: report and output paths are required")
@@ -154,7 +172,7 @@ func collectSecretValues(value any) []string {
 		switch value := value.(type) {
 		case map[string]any:
 			for key, child := range value {
-				if secretField(key) {
+				if redactField(key, child) {
 					if text, ok := child.(string); ok && text != "" && text != "[REDACTED]" {
 						secrets = append(secrets, text)
 					}
@@ -189,7 +207,7 @@ func readLimited(path string, limit int64) ([]byte, error) {
 func sanitizeMap(in map[string]any) map[string]any {
 	out := make(map[string]any, len(in))
 	for key, value := range in {
-		if secretField(key) {
+		if redactField(key, value) {
 			out[key] = "[REDACTED]"
 			continue
 		}
