@@ -109,6 +109,19 @@ func TestVLANPushStrip(t *testing.T) {
 	}
 }
 
+// A runt frame cut off inside its VLAN tag must pass through strip-VLAN
+// unchanged rather than crash the whole rewrite run.
+func TestStripVLANTruncatedTagFrame(t *testing.T) {
+	strip := &Rules{StripVLAN: true}
+	for n := 14; n < 18; n++ {
+		runt := make([]byte, n)
+		binary.BigEndian.PutUint16(runt[12:14], 0x8100)
+		if got := strip.PreTransform(runt); len(got) != n {
+			t.Fatalf("len %d: strip vlan len = %d, want unchanged", n, len(got))
+		}
+	}
+}
+
 // fragmentUDP4 builds a UDP datagram with a valid checksum and splits it into
 // two IPv4 fragments, as a capture of a datagram larger than the MTU holds it.
 func fragmentUDP4(t *testing.T, src, dst string, sport, dport uint16, data []byte) [][]byte {

@@ -3,7 +3,8 @@ package wire
 import "encoding/binary"
 
 // StripVLANs removes all 802.1Q/QinQ tags and returns a new buffer. Untagged or
-// non-Ethernet frames are returned unchanged. Re-parse the result before editing.
+// non-Ethernet frames are returned unchanged, as are frames truncated inside a
+// tag or before the ethertype that follows it. Re-parse the result before editing.
 func StripVLANs(buf []byte) []byte {
 	if len(buf) < 14 {
 		return buf
@@ -17,6 +18,10 @@ func StripVLANs(buf []byte) []byte {
 		et := binary.BigEndian.Uint16(buf[off : off+2])
 		if et != etherVLAN && et != etherQinQ {
 			break
+		}
+		// A tag counts only if it and the ethertype after it are complete.
+		if len(buf) < off+6 {
+			return buf
 		}
 		k++
 	}
