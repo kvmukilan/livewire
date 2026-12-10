@@ -7,8 +7,10 @@
 // Sessions are compared with the same protocol adapters the replay drivers
 // use, so a Modbus reply that differs only in a drifting register value is a
 // value drift rather than a structural difference, exactly as it would be
-// during a lenient replay. Sessions no adapter understands are compared byte
-// for byte.
+// during a lenient replay. As in a replay's verdict, any difference, value
+// drift included, makes a session different; the classification says which
+// differences are structural. Sessions no adapter understands are compared
+// byte for byte.
 package compare
 
 import (
@@ -31,8 +33,8 @@ type Options struct {
 	Scenario *replay.Scenario
 }
 
-// Verdicts and statuses. A session is matched when no structural difference
-// was found, different when one was, and missing when the second capture has
+// Verdicts and statuses. A session is matched when no difference was found,
+// different when one was, and missing when the second capture has
 // no session for it. The report verdict is the worst session status.
 const (
 	Matched    = "matched"
@@ -73,8 +75,9 @@ type Session struct {
 	// Recorded and Actual count what each side of the exchange carried.
 	Recorded Counts `json:"recorded"`
 	Actual   Counts `json:"actual"`
-	// Differences lists every difference found. Structural ones decide the
-	// status; the rest are value drift a lenient replay would tolerate.
+	// Differences lists every difference found; any of them makes the session
+	// different, as it makes a replay's checked responses differ. Structural
+	// ones are protocol-level changes; the rest are value drift.
 	Differences     []replay.Difference `json:"differences,omitempty"`
 	FirstDivergence *Divergence         `json:"firstDivergence,omitempty"`
 	Timing          *Timing             `json:"timing,omitempty"`
