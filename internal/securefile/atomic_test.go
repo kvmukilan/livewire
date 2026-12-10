@@ -176,8 +176,8 @@ func TestCommitWithoutHardLinksNeverReplacesTargetCreatedAfterCreate(t *testing.
 			t.Fatal(err)
 		}
 	})
-	if err := WriteFileAtomic(target, []byte("replacement")); err == nil {
-		t.Fatal("existing target was replaced")
+	if err := WriteFileAtomic(target, []byte("replacement")); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("error = %v, want an exists error", err)
 	}
 	data, err := os.ReadFile(target)
 	if err != nil || string(data) != "original" {

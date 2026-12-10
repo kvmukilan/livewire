@@ -100,7 +100,9 @@ func (a *AtomicFile) Commit() error {
 			}
 			// #nosec G703 -- target is the caller's local artifact path; the
 			// fallback runs only when nothing exists there.
-			if _, statErr := os.Lstat(a.target); !errors.Is(statErr, os.ErrNotExist) {
+			if _, statErr := os.Lstat(a.target); statErr == nil {
+				return errors.Join(err, fmt.Errorf("securefile: target %q already exists: %w", a.target, os.ErrExist))
+			} else if !errors.Is(statErr, os.ErrNotExist) {
 				return errors.Join(err, statErr)
 			}
 			if renameErr := renameNoReplace(a.tmp, a.target); renameErr != nil {
