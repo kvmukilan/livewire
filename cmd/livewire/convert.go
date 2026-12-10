@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"time"
 
 	"github.com/kvmukilan/livewire/internal/ipreasm"
 	"github.com/kvmukilan/livewire/internal/orchestration"
@@ -52,6 +53,7 @@ func cmdConvert(args []string) (retErr error) {
 	var w *pcapio.Writer
 	var link wire.LinkType
 	var frames [][]byte
+	var times []time.Time
 	n := 0
 	// pcapng is treated as nanosecond-resolution; preserve that in the output.
 	err = in.eachRecord(func(rec *pcapio.Record) error {
@@ -67,6 +69,7 @@ func cmdConvert(args []string) (retErr error) {
 		}
 		if *reassemble {
 			frames = append(frames, append([]byte(nil), rec.Data...))
+			times = append(times, rec.Time)
 			return nil
 		}
 		n++
@@ -77,12 +80,13 @@ func cmdConvert(args []string) (retErr error) {
 	}
 
 	if *reassemble {
-		out, dropped, rerr := ipreasm.ReassembleAll(frames, link)
+		out, sources, dropped, rerr := ipreasm.ReassembleAllIndexed(frames, link)
 		if rerr != nil {
 			return rerr
 		}
-		for _, f := range out {
-			if werr := w.Write(&pcapio.Record{Data: f, CapLen: len(f), OrigLen: len(f), LinkType: link}); werr != nil {
+		for i, f := range out {
+			// Each output frame keeps the timestamp of the input that produced it.
+			if werr := w.Write(&pcapio.Record{Time: times[sources[i]], Data: f, CapLen: len(f), OrigLen: len(f), LinkType: link}); werr != nil {
 				return werr
 			}
 			n++

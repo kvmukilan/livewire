@@ -57,19 +57,30 @@ type buffer6 struct {
 // pass through in place; a datagram is emitted when its final fragment arrives.
 // Fragment sets still incomplete at the end are dropped and counted in dropped.
 func ReassembleAll(frames [][]byte, link wire.LinkType) (out [][]byte, dropped int, err error) {
+	out, _, dropped, err = ReassembleAllIndexed(frames, link)
+	return out, dropped, err
+}
+
+// ReassembleAllIndexed is ReassembleAll that also reports, for each output
+// frame, the index in frames of the input that produced it: the frame itself
+// for a pass-through, or the fragment that completed the datagram. Callers use
+// it to carry per-frame metadata such as capture timestamps across reassembly.
+func ReassembleAllIndexed(frames [][]byte, link wire.LinkType) (out [][]byte, sources []int, dropped int, err error) {
 	bufs := map[fragKey]*buffer{}
 	bufs6 := map[frag6Key]*buffer6{}
 	order := 0
-	for _, frame := range frames {
+	for i, frame := range frames {
 		p, perr := wire.Parse(frame, link)
 		if perr != nil || !p.IsFragment() {
 			out = append(out, frame) // pass through untouched
+			sources = append(sources, i)
 			continue
 		}
 		if p.IsIPv6() {
 			id, offset, more, next, headerOff, previousNextOff, ok := p.IPv6Fragment()
 			if !ok {
 				out = append(out, frame)
+				sources = append(sources, i)
 				continue
 			}
 			key := frag6Key{src: p.SrcIP().As16(), dst: p.DstIP().As16(), id: id, next: next}
@@ -95,6 +106,7 @@ func ReassembleAll(frames [][]byte, link wire.LinkType) (out [][]byte, dropped i
 			if complete {
 				delete(bufs6, key)
 				out = append(out, whole)
+				sources = append(sources, i)
 			}
 			continue
 		}
@@ -110,9 +122,10 @@ func ReassembleAll(frames [][]byte, link wire.LinkType) (out [][]byte, dropped i
 		}
 		delete(bufs, key)
 		out = append(out, whole)
+		sources = append(sources, i)
 	}
 	dropped = len(bufs) + len(bufs6)
-	return out, dropped, nil
+	return out, sources, dropped, nil
 }
 
 func (b *buffer6) tryAssemble() ([]byte, bool) {
