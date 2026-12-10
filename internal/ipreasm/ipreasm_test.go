@@ -224,3 +224,37 @@ func TestOversizedReassemblyIsDroppedNotWrapped(t *testing.T) {
 		t.Fatalf("out=%d dropped=%d, want the oversized set dropped", len(out), dropped)
 	}
 }
+
+func TestReassembleAllIndexedSources(t *testing.T) {
+	full := udpDatagram(1000, 2000, []byte("0123456789ABCDEF"))
+	whole := makeIPv4(1, 17, 0, false, udpDatagram(1, 2, []byte("x")))
+	frag0 := makeIPv4(42, 17, 0, true, full[:16])
+	frag1 := makeIPv4(42, 17, 16, false, full[16:])
+	orphan := makeIPv4(43, 17, 0, true, full[:16]) // never completed
+	tail := makeIPv4(2, 17, 0, false, udpDatagram(3, 4, []byte("y")))
+
+	frames := [][]byte{whole, frag1, orphan, frag0, tail}
+	out, sources, dropped, err := ReassembleAllIndexed(frames, wire.LinkEthernet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dropped != 1 {
+		t.Fatalf("dropped = %d, want 1", dropped)
+	}
+	if len(out) != 3 || len(sources) != len(out) {
+		t.Fatalf("got %d frames / %d sources, want 3/3", len(out), len(sources))
+	}
+	// Pass-throughs map to themselves; the datagram maps to frag0, which completed it.
+	want := []int{0, 3, 4}
+	for i := range want {
+		if sources[i] != want[i] {
+			t.Fatalf("sources = %v, want %v", sources, want)
+		}
+	}
+	if !bytes.Equal(out[0], whole) || !bytes.Equal(out[2], tail) {
+		t.Fatal("pass-through frames changed")
+	}
+	if p, err := wire.Parse(out[1], wire.LinkEthernet); err != nil || p.IsFragment() {
+		t.Fatalf("output 1 is not a reassembled datagram: %v", err)
+	}
+}
