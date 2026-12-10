@@ -136,7 +136,11 @@ func (r *MessageReader) WaitUntil(ctx context.Context, conn net.Conn, a Adapter,
 			if errors.As(err, &readError) && errors.Is(readError.err, context.DeadlineExceeded) && !time.Now().Before(target) {
 				return nil
 			}
-			if errors.Is(err, io.ErrUnexpectedEOF) && r.eof && len(r.buffer) == 0 && len(r.pending) > 0 {
+			// The peer closed cleanly. That is acceptable when nothing it still
+			// owes is missing: either the remaining responses already arrived
+			// early, or the capture expects no further responses (a server that
+			// closes before the captured client FIN). Keep the recorded pacing.
+			if errors.Is(err, io.ErrUnexpectedEOF) && r.eof && len(r.buffer) == 0 && (len(expected) == 0 || len(r.pending) > 0) {
 				if !waitWallUntil(ctx, target) {
 					return ctx.Err()
 				}
