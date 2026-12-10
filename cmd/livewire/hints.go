@@ -173,6 +173,8 @@ func emptyFileArg(args []string) string {
 		if isFlagArg(arg) {
 			continue
 		}
+		// #nosec G703 -- the CLI operator supplied this local path; it is only
+		// inspected to explain why the command they ran failed.
 		if info, err := os.Stat(arg); err == nil && info.Mode().IsRegular() && info.Size() == 0 {
 			return arg
 		}
