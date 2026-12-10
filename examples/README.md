@@ -46,9 +46,6 @@ If the register the capture writes has already been changed, the replay instead
 reports `matched=false` and names the differing values, which is the more useful
 case: it tells you what drifted rather than only that something did.
 
-The same server is a target for `livewire fuzz -target 127.0.0.1:502`, though
-`livewire fuzz -demo` has a built-in target and needs no setup at all.
-
 ## Provenance
 
 Both files are synthetic. The capture was recorded over loopback against the

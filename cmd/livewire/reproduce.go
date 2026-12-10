@@ -439,7 +439,7 @@ func reproduceDryRun(o reproduceOptions, inspection *replayintent.Inspection, se
 			}
 		} else if inspection.Mode != "wire" {
 			if _, err := parseHostIP(o.target); err != nil {
-				return err
+				return deviceIPError(o.target, err)
 			}
 		}
 	}
@@ -967,7 +967,11 @@ func subnetHasTarget(cidrs []string, target netip.Addr) bool {
 // comes from the capture, so only an address is needed.
 func chooseDeviceIP(to string) (netip.Addr, error) {
 	if to != "" {
-		return parseHostIP(to)
+		ip, err := parseHostIP(to)
+		if err != nil {
+			return netip.Addr{}, deviceIPError(to, err)
+		}
+		return ip, nil
 	}
 	if !isTerminal(os.Stdin) {
 		return netip.Addr{}, fmt.Errorf("tell me your device's IP with -t <ip> (e.g. -t 192.168.1.50)")
@@ -985,6 +989,12 @@ func chooseDeviceIP(to string) (netip.Addr, error) {
 		}
 		return ip, nil
 	}
+}
+
+// deviceIPError explains a -t value that is not an address. The parser's own
+// message stays attached for anyone who needs the exact reason.
+func deviceIPError(value string, err error) error {
+	return fmt.Errorf("-t %q is not an IP address; give the device's address, e.g. -t 192.168.1.50: %w", value, err)
 }
 
 func parseHostIP(s string) (netip.Addr, error) {

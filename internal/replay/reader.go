@@ -33,6 +33,16 @@ type ResponseAckAdapter interface {
 	ResponseReceived(Message, *RuntimeState) ([]Message, error)
 }
 
+// EarlyResponseAdapter is implemented by ordered protocols whose peer may send
+// two responses of one captured burst in either order. MQTT is the example: a
+// broker forwards a PUBLISH to a subscriber independently of the PUBACK or
+// SUBACK it owes the same client. Such a message is kept for the captured
+// response it belongs to instead of being consumed as an extra live event,
+// after which the captured response could never arrive.
+type EarlyResponseAdapter interface {
+	EarlyResponse(expected, actual Message, state *RuntimeState) bool
+}
+
 func (r *MessageReader) acknowledge(ctx context.Context, conn net.Conn, a Adapter, message Message, state *RuntimeState, timeout time.Duration) error {
 	acker, ok := a.(ResponseAckAdapter)
 	if !ok || state == nil {
@@ -125,6 +135,25 @@ func (r *MessageReader) ReadExchange(ctx context.Context, conn net.Conn, a Adapt
 				peers = peers[n:]
 			}
 			continue
+		}
+		if early, ok := a.(EarlyResponseAdapter); ok && !unordered {
+			reserved := false
+			for _, later := range remaining[1:] {
+				n, e := NormalizeExpected(a, ServerToClient, later, state)
+				if e == nil && early.EarlyResponse(n, next, state) {
+					reserved = true
+					break
+				}
+			}
+			if reserved {
+				if err := r.retain(next); err != nil {
+					return out, err
+				}
+				if state != nil {
+					state.Transformations = append(state.Transformations, a.Name()+": captured response arrived early and was kept for its turn")
+				}
+				continue
+			}
 		}
 		if handled, err := r.handleLiveEvent(ctx, conn, a, next, state, time.Until(deadline)); handled || err != nil {
 			if err != nil {

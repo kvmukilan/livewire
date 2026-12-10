@@ -139,6 +139,7 @@ func flagLine(f *flag.Flag) string {
 // registerAllFlags adds the -all-flags escape hatch to fs and returns the bool
 // it sets. Commands check it after parsing and print the full list.
 func registerAllFlags(fs *flag.FlagSet) *bool {
+	lastFlagSet = fs
 	return fs.Bool(allFlagsName, false, "list every option, including advanced ones and compatibility aliases")
 }
 

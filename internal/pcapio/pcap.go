@@ -58,7 +58,12 @@ func NewReaderWithLimits(r io.Reader, limits Limits) (*Reader, error) {
 		}
 	}
 	rd.snaplen = rd.bo.Uint32(hdr[16:20])
-	if rd.snaplen == 0 || uint64(rd.snaplen) > uint64(limits.MaxRecordBytes) {
+	if rd.snaplen == 0 {
+		// Some writers leave the snaplen unset; libpcap reads that as "no
+		// limit", so only the record bound applies.
+		rd.snaplen = unlimitedSnaplen(limits)
+	}
+	if uint64(rd.snaplen) > uint64(limits.MaxRecordBytes) {
 		return nil, fmt.Errorf("%w: snaplen %d exceeds allowed record size %d", ErrLimit, rd.snaplen, limits.MaxRecordBytes)
 	}
 	rd.linkType = wire.LinkType(rd.bo.Uint32(hdr[20:24]))

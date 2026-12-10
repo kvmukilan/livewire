@@ -158,7 +158,11 @@ func (nr *NgReader) addIface(body []byte) error {
 		snaplen:     nr.bo.Uint32(body[4:8]),
 		ticksPerSec: 1_000_000, // default resolution 10^-6 s
 	}
-	if iface.snaplen == 0 || uint64(iface.snaplen) > uint64(nr.limits.MaxRecordBytes) {
+	if iface.snaplen == 0 {
+		// Zero means the interface declares no limit; the record bound applies.
+		iface.snaplen = unlimitedSnaplen(nr.limits)
+	}
+	if uint64(iface.snaplen) > uint64(nr.limits.MaxRecordBytes) {
 		return fmt.Errorf("%w: interface snaplen %d", ErrLimit, iface.snaplen)
 	}
 	// Parse options for if_tsresol.
@@ -263,6 +267,9 @@ func (nr *NgReader) readSPB(body []byte) (*Record, error) {
 		return nil, fmt.Errorf("%w: truncated simple packet block", ErrInvalid)
 	}
 	origLen := int(nr.bo.Uint32(body[0:4]))
+	if len(nr.ifaces) == 0 {
+		return nil, fmt.Errorf("%w: simple packet block before any interface description", ErrInvalid)
+	}
 	iface := nr.iface(0)
 	capLen := origLen
 	if capLen > int(iface.snaplen) {

@@ -35,24 +35,6 @@ func parseRecords(stream []byte) ([]record, error) {
 	return recs, nil
 }
 
-// handshakeParams pulls the client random, cipher suite, and version from the
-// plaintext ClientHello and ServerHello.
-func handshakeParams(c2s, s2c []byte) (clientRandom []byte, suite uint16, ver tlsVersion, err error) {
-	cr, e := clientHelloRandom(c2s)
-	if e != nil {
-		return nil, 0, 0, e
-	}
-	suite, isTLS13, e := serverHelloParams(s2c)
-	if e != nil {
-		return nil, 0, 0, e
-	}
-	v := verTLS12
-	if isTLS13 {
-		v = verTLS13
-	}
-	return cr, suite, v, nil
-}
-
 // firstHandshake returns the complete first handshake message body. Handshake
 // messages may span multiple TLS records, so record framing and handshake
 // framing are reassembled independently and truncation is never accepted.
@@ -107,75 +89,93 @@ func clientHelloRandom(c2s []byte) ([]byte, error) {
 	return body[2 : 2+32], nil // client_version(2) then random(32)
 }
 
-// serverHelloRandom returns the 32-byte server random from a ServerHello (type 2).
-func serverHelloRandom(s2c []byte) ([]byte, error) {
-	body, err := firstHandshake(s2c, 2)
-	if err != nil {
-		return nil, err
-	}
-	if len(body) < 2+32 {
-		return nil, fmt.Errorf("tlsreplay: ServerHello too short for random")
-	}
-	return body[2 : 2+32], nil
+// serverHello is the public negotiation result the decryptor needs.
+type serverHello struct {
+	version   uint16 // negotiated version: legacy_version, or 0x0304 from supported_versions
+	random    []byte
+	sessionID []byte
+	suite     uint16
+	isTLS13   bool
+	// encryptThenMAC reports the RFC 7366 extension, which changes the layout
+	// of every CBC record of the session.
+	encryptThenMAC bool
 }
 
 // serverHelloParams parses a ServerHello for the negotiated cipher suite and
 // whether the supported_versions extension selects TLS 1.3.
 func serverHelloParams(s2c []byte) (suite uint16, isTLS13 bool, err error) {
-	b, err := firstHandshake(s2c, 2)
+	hello, err := parseServerHello(s2c)
 	if err != nil {
 		return 0, false, err
+	}
+	return hello.suite, hello.isTLS13, nil
+}
+
+// parseServerHello strictly decodes the first ServerHello of the server stream.
+func parseServerHello(s2c []byte) (hello serverHello, err error) {
+	b, err := firstHandshake(s2c, 2)
+	if err != nil {
+		return hello, err
 	}
 	// legacy_version(2) + random(32) + session_id
 	p := 2 + 32
 	if p >= len(b) {
-		return 0, false, fmt.Errorf("tlsreplay: ServerHello truncated at session id")
+		return hello, fmt.Errorf("tlsreplay: ServerHello truncated at session id")
 	}
+	hello.version = binary.BigEndian.Uint16(b[:2])
+	hello.random = b[2:34]
 	sidLen := int(b[p])
 	p += 1 + sidLen
 	if p+2 > len(b) {
-		return 0, false, fmt.Errorf("tlsreplay: ServerHello truncated at cipher suite")
+		return hello, fmt.Errorf("tlsreplay: ServerHello truncated at cipher suite")
 	}
-	suite = binary.BigEndian.Uint16(b[p : p+2])
+	hello.sessionID = b[p-sidLen : p]
+	hello.suite = binary.BigEndian.Uint16(b[p : p+2])
 	p += 2
 	// compression_method(1)
 	if p >= len(b) {
-		return 0, false, fmt.Errorf("tlsreplay: ServerHello truncated at compression method")
+		return hello, fmt.Errorf("tlsreplay: ServerHello truncated at compression method")
 	}
 	p++
 	// A 0x13xx suite already implies TLS 1.3; also honour supported_versions.
-	if suite>>8 == 0x13 {
-		isTLS13 = true
+	if hello.suite>>8 == 0x13 {
+		hello.isTLS13 = true
 	}
 	if p+2 <= len(b) {
 		extLen := int(binary.BigEndian.Uint16(b[p : p+2]))
 		p += 2
 		end := p + extLen
 		if end > len(b) {
-			return 0, false, fmt.Errorf("tlsreplay: ServerHello extension block declares %d byte(s), have %d", extLen, len(b)-p)
+			return hello, fmt.Errorf("tlsreplay: ServerHello extension block declares %d byte(s), have %d", extLen, len(b)-p)
 		}
 		for p < end {
 			if p+4 > end {
-				return 0, false, fmt.Errorf("tlsreplay: ServerHello has a truncated extension header")
+				return hello, fmt.Errorf("tlsreplay: ServerHello has a truncated extension header")
 			}
 			et := binary.BigEndian.Uint16(b[p : p+2])
 			el := int(binary.BigEndian.Uint16(b[p+2 : p+4]))
 			p += 4
 			if p+el > end {
-				return 0, false, fmt.Errorf("tlsreplay: ServerHello extension 0x%04x declares %d byte(s), have %d", et, el, end-p)
+				return hello, fmt.Errorf("tlsreplay: ServerHello extension 0x%04x declares %d byte(s), have %d", et, el, end-p)
 			}
 			if et == 0x002b && el >= 2 { // supported_versions
 				if binary.BigEndian.Uint16(b[p:p+2]) == 0x0304 {
-					isTLS13 = true
+					hello.isTLS13 = true
 				}
+			}
+			if et == 0x0016 { // encrypt_then_mac
+				hello.encryptThenMAC = true
 			}
 			p += el
 		}
 		if end != len(b) {
-			return 0, false, fmt.Errorf("tlsreplay: ServerHello has %d trailing byte(s) after extensions", len(b)-end)
+			return hello, fmt.Errorf("tlsreplay: ServerHello has %d trailing byte(s) after extensions", len(b)-end)
 		}
 	} else if p != len(b) {
-		return 0, false, fmt.Errorf("tlsreplay: ServerHello has a truncated extension length")
+		return hello, fmt.Errorf("tlsreplay: ServerHello has a truncated extension length")
 	}
-	return suite, isTLS13, nil
+	if hello.isTLS13 {
+		hello.version = 0x0304
+	}
+	return hello, nil
 }

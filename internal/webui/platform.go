@@ -172,6 +172,17 @@ func (s *Server) handleArtifact(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, fmt.Errorf("artifact not found"))
 		return
 	}
+	// Never let net/http sniff the type. An artifact's bytes are chosen by
+	// whoever supplied the capture, and a sniffed text/html response from this
+	// origin could run script with access to the session's CSRF token.
+	contentType := "application/octet-stream"
+	switch {
+	case strings.HasSuffix(lower, ".json"):
+		contentType = "application/json"
+	case strings.HasSuffix(lower, ".zip"):
+		contentType = "application/zip"
+	}
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
 	http.ServeContent(w, r, name, info.ModTime(), f)
 }

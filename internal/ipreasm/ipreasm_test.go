@@ -200,3 +200,27 @@ func TestConflictingFragmentOverlapRejected(t *testing.T) {
 		t.Fatalf("identical overlap should reassemble: ok=%v data=%q", ok, got)
 	}
 }
+
+// Fragments whose offsets reach past the 65535-byte datagram limit cannot be
+// described by the IP length field. They must be dropped, not emitted as a
+// "whole" datagram whose wrapped length hides most of the payload.
+func TestOversizedReassemblyIsDroppedNotWrapped(t *testing.T) {
+	full := udpDatagram(1000, 2000, bytes.Repeat([]byte{0x5a}, 65620)) // 65628 bytes of IP payload
+	frames := [][]byte{
+		makeIPv4(7, 17, 0, true, full[:32768]),
+		makeIPv4(7, 17, 32768, true, full[32768:65528]),
+		makeIPv4(7, 17, 65528, false, full[65528:]),
+	}
+	out, dropped, err := ReassembleAll(frames, wire.LinkEthernet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 0 || dropped != 1 {
+		for _, frame := range out {
+			if p, perr := wire.Parse(frame, wire.LinkEthernet); perr == nil {
+				t.Logf("emitted a %d-byte frame claiming a %d-byte UDP payload", len(frame), p.PayloadLen())
+			}
+		}
+		t.Fatalf("out=%d dropped=%d, want the oversized set dropped", len(out), dropped)
+	}
+}

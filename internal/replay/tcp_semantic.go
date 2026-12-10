@@ -16,6 +16,10 @@ import (
 
 const maxSemanticFrame = 16 << 20
 
+// maxRecordedWait caps how far the recorded response time extends the default
+// response timeout. It equals the largest explicit response timeout.
+const maxRecordedWait = 10 * time.Minute
+
 type TCPSemanticConfig struct {
 	Session    *Session
 	TargetIP   netip.Addr
@@ -37,6 +41,11 @@ func RunTCPSemanticContext(ctx context.Context, cfg TCPSemanticConfig) (res Tran
 	if cfg.Session == nil || cfg.Session.Transport != TransportTCP || cfg.Adapter == nil {
 		return TransportResult{}, fmt.Errorf("semantic TCP replay requires a TCP session and adapter")
 	}
+	// An explicit response timeout is a hard bound. The default is only a
+	// guess at how long the device needs, so it grows by the time the recorded
+	// device took: a device that answered after five seconds in the capture is
+	// not hung when it takes five seconds again.
+	defaultTimeout := cfg.Timeout <= 0
 	if cfg.Timeout <= 0 {
 		cfg.Timeout = 3 * time.Second
 	}
@@ -140,6 +149,10 @@ func RunTCPSemanticContext(ctx context.Context, cfg TCPSemanticConfig) (res Tran
 		}
 	}()
 	state := NewRuntimeState(cfg.Variables)
+	if cfg.Session.Server.IP.IsValid() && cfg.TargetIP.IsValid() {
+		state.Protocol[CapturedServerKey] = netip.AddrPortFrom(cfg.Session.Server.IP.Unmap(), cfg.Session.Server.Port)
+		state.Protocol[LiveServerKey] = netip.AddrPortFrom(cfg.TargetIP.Unmap(), port)
+	}
 	var reader MessageReader
 	defer func() {
 		res.Verified = res.Verified && res.Compared > 0
@@ -156,10 +169,21 @@ func RunTCPSemanticContext(ctx context.Context, cfg TCPSemanticConfig) (res Tran
 	if started.IsZero() {
 		started = time.Now()
 	}
+	var recordedAt time.Duration
+	if len(turns) > 0 {
+		recordedAt = turns[0].at
+	}
 	for _, turn := range turns {
 		if ctx.Err() != nil {
 			res.Error = "cancelled"
 			return res, ctx.Err()
+		}
+		recordedWait := turn.completionAt(len(turn.data)) - recordedAt
+		if turn.closeWrite && turn.closeAt > recordedAt+recordedWait {
+			recordedWait = turn.closeAt - recordedAt
+		}
+		if recordedWait > 0 {
+			recordedAt += recordedWait
 		}
 		var scheduled time.Time
 		if paced(cfg.Profile) {
@@ -239,7 +263,11 @@ func RunTCPSemanticContext(ctx context.Context, cfg TCPSemanticConfig) (res Tran
 			continue
 		}
 
-		actual, rerr := reader.ReadExchange(ctx, conn, cfg.Adapter, expected, pendingPeers, state, cfg.Timeout)
+		responseTimeout := cfg.Timeout
+		if defaultTimeout && recordedWait > 0 {
+			responseTimeout += min(recordedWait, maxRecordedWait)
+		}
+		actual, rerr := reader.ReadExchange(ctx, conn, cfg.Adapter, expected, pendingPeers, state, responseTimeout)
 		res.Expected += len(expected)
 		res.Received += len(actual)
 		if rerr != nil {

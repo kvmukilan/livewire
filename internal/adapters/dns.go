@@ -133,11 +133,35 @@ func normalizeDNS(raw []byte) ([]byte, error) {
 		if off > len(raw) {
 			return nil, fmt.Errorf("dns: truncated resource record %d", i)
 		}
+		if binary.BigEndian.Uint16(raw[next:next+2]) == 41 {
+			clearDNSServerCookie(out[next+10 : off])
+		}
 	}
 	if off != len(raw) {
 		return nil, fmt.Errorf("dns: %d trailing bytes", len(raw)-off)
 	}
 	return out, nil
+}
+
+// clearDNSServerCookie zeroes the server half of an EDNS COOKIE option (RFC
+// 7873) in OPT record data. A server derives it from a timestamp or nonce and
+// the client address, so like the transaction ID it is new on every exchange
+// and says nothing about whether the device answered the same way. The client
+// half, which the server echoes, is kept.
+func clearDNSServerCookie(options []byte) {
+	for len(options) >= 4 {
+		code := binary.BigEndian.Uint16(options[:2])
+		n := int(binary.BigEndian.Uint16(options[2:4]))
+		if n > len(options)-4 {
+			return
+		}
+		if code == 10 && n > 8 {
+			for i := 4 + 8; i < 4+n; i++ {
+				options[i] = 0
+			}
+		}
+		options = options[4+n:]
+	}
 }
 
 func dnsName(msg []byte, off, depth int) (string, int, error) {

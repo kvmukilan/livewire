@@ -2,6 +2,7 @@ package replayintent
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -159,7 +160,7 @@ func hasPayload(s *replay.Session) bool {
 // to the session ID it names in this capture.
 func resolveFingerprint(selector string, byFingerprint map[string]string) (string, error) {
 	if !replay.LooksLikeFingerprint(selector) {
-		return "", fmt.Errorf("unknown session %q; use check -details to list session IDs and fingerprints", selector)
+		return "", fmt.Errorf("unknown session %q; %suse check -details to list session IDs and fingerprints", selector, availableSessions(byFingerprint))
 	}
 	var matches []string
 	for fingerprint, id := range byFingerprint {
@@ -175,6 +176,32 @@ func resolveFingerprint(selector string, byFingerprint map[string]string) (strin
 	default:
 		return "", fmt.Errorf("fingerprint prefix %q matches %d sessions; give more characters", selector, len(matches))
 	}
+}
+
+// availableSessions names the session IDs a mistyped -session could have meant,
+// in numeric order, so the operator does not need a second command to recover.
+// It is empty when there is nothing to list.
+func availableSessions(byFingerprint map[string]string) string {
+	const limit = 8
+	ids := make([]string, 0, len(byFingerprint))
+	for _, id := range byFingerprint {
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return ""
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		if len(ids[i]) != len(ids[j]) {
+			return len(ids[i]) < len(ids[j])
+		}
+		return ids[i] < ids[j]
+	})
+	more := ""
+	if len(ids) > limit {
+		more = fmt.Sprintf(" and %d more", len(ids)-limit)
+		ids = ids[:limit]
+	}
+	return "sessions in this capture include " + strings.Join(ids, ", ") + more + "; "
 }
 
 func Inspect(records []*pcapio.Record, opts Options, registry *replay.Registry) (*Inspection, error) {

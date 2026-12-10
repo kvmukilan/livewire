@@ -113,6 +113,11 @@ func main() {
 		}
 		return
 	}
+	if isVersionRequest(name) {
+		// 'livewire --version' is what most people try first.
+		_ = cmdVersion(nil)
+		return
+	}
 	for _, c := range commands {
 		if !c.matches(name) {
 			continue
@@ -132,6 +137,7 @@ func main() {
 			return
 		default:
 			fmt.Fprintf(os.Stderr, "livewire %s: %v\n", name, err)
+			printErrorHints(os.Stderr, name, os.Args[2:], err)
 			os.Exit(1)
 		}
 	}

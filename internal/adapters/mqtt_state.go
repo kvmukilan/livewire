@@ -26,12 +26,27 @@ type mqttState struct {
 	ClientMaximumPacketSize uint32
 }
 
-func observeMQTTTransition(dir replay.Direction, m replay.Message, state *replay.RuntimeState) error {
+func mqttSessionState(state *replay.RuntimeState) *mqttState {
 	s, ok := state.Protocol["mqtt.state"].(*mqttState)
 	if !ok {
 		s = &mqttState{Client: map[uint16]string{}, Server: map[uint16]string{}, ServerAliases: map[uint16]string{}, ReceiveMaximum: 65535, ClientReceiveMaximum: 65535, MaximumQoS: 2, RetainAvailable: true}
 		state.Protocol["mqtt.state"] = s
 	}
+	return s
+}
+
+// mqttConnackRefused reports a CONNACK whose return or reason code refuses the
+// connection.
+func mqttConnackRefused(m replay.Message) bool {
+	if m.Fields["type"] != uint8(2) {
+		return false
+	}
+	body, err := mqttBody(m.Raw)
+	return err == nil && len(body) >= 2 && body[1] != 0
+}
+
+func observeMQTTTransition(dir replay.Direction, m replay.Message, state *replay.RuntimeState) error {
+	s := mqttSessionState(state)
 	typ, _ := m.Fields["type"].(uint8)
 	qos, _ := m.Fields["qos"].(uint8)
 	id, hasID := mqttFieldUint16(m.Fields["packetId"])
@@ -146,7 +161,7 @@ func observeMQTTTransition(dir replay.Direction, m replay.Message, state *replay
 		s.Connected = true
 		return nil
 	}
-	if s.Connecting {
+	if s.Connecting && !client {
 		return fmt.Errorf("mqtt: operation before CONNACK")
 	}
 	if typ == 14 {

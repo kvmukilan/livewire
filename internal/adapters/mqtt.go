@@ -394,6 +394,14 @@ func (MQTT) Correlate(expected, actual replay.Message, state *replay.RuntimeStat
 }
 
 func (MQTT) Observe(dir replay.Direction, expected, actual replay.Message, state *replay.RuntimeState) error {
+	if dir == replay.ServerToClient && mqttConnackRefused(actual) && mqttConnackRefused(expected) {
+		// The recorded broker refused this connection too. The refusal is
+		// the response under test, not a replay failure; it ends the session.
+		s := mqttSessionState(state)
+		s.Connecting, s.Connected = false, false
+		state.Phase = replay.SessionClosed
+		return nil
+	}
 	if err := observeMQTTTransition(dir, actual, state); err != nil {
 		return err
 	}

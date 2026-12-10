@@ -47,6 +47,13 @@ func (a MQTT) LiveEvent(m replay.Message, s *replay.RuntimeState) ([]replay.Mess
 	return reply, true, err
 }
 
+// EarlyResponse reports a broker PUBLISH that a later captured response in the
+// same burst describes. Brokers deliver to subscribers independently of their
+// acknowledgements, so the captured order is not guaranteed on a fresh run.
+func (a MQTT) EarlyResponse(expected, actual replay.Message, state *replay.RuntimeState) bool {
+	return actual.Fields["type"] == uint8(3) && expected.Fields["type"] == uint8(3) && a.Correlate(expected, actual, state).Matched
+}
+
 func (a HTTP) LiveEvent(m replay.Message, s *replay.RuntimeState) ([]replay.Message, bool, error) {
 	status := stringField(m, "status")
 	if len(status) != 3 || status[0] != '1' || status == "101" {

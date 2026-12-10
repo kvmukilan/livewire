@@ -16,6 +16,11 @@ livewire reproduce issue.pcap -mode application -session tcp-0 -dry-run
 livewire reproduce issue.pcap -mode application -session tcp-0 -t 192.168.1.50 -n 5 -strict-exit -run-timeout 10m
 ```
 
+These are the commands as they were at the time of this review. Since 1.1 the
+application replay command is `live`, and `reproduce` rejects `-mode` and `-t`:
+use `livewire live issue.pcap -session tcp-0 -dry-run` and
+`livewire live issue.pcap -session tcp-0 -t 192.168.1.50 -n 5 -strict-exit -run-timeout 10m`.
+
 Use transport mode for captured TCP packet patterns, such as client
 retransmissions, segmentation, unusual flags, and ACK ordering. It establishes
 fresh sequence space against the live peer, but it is not a general-purpose TCP

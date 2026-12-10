@@ -5,6 +5,15 @@ import (
 	"time"
 )
 
+// Runtime state keys under which a connection runner records the server
+// address the capture used and the live address it connected to, both as
+// netip.AddrPort. Adapters use them to retarget addresses that the protocol
+// repeats inside application messages, such as an HTTP Host field.
+const (
+	CapturedServerKey = "replay.server.captured"
+	LiveServerKey     = "replay.server.live"
+)
+
 type SessionPhase string
 
 const (
