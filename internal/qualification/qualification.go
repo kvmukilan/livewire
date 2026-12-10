@@ -587,9 +587,10 @@ func Soak(ctx context.Context, o SoakOptions) (SoakResult, error) {
 		result, err := Record(ctx, RecordOptions{Output: filepath.Join(o.Output, fmt.Sprintf("attempt-%d", attempts)), Timeout: o.Timeout, ExpectedExit: o.ExpectedExit, Argv: argv, SourceDigest: o.SourceDigest})
 		if err != nil {
 			if attempts == 1 {
-				// Nothing was recorded; os.Remove only succeeds on the empty
-				// directory this call created, never on earlier evidence.
-				if rmErr := os.Remove(o.Output); rmErr != nil && !os.IsNotExist(rmErr) {
+				// os.Remove only succeeds on the empty directory this call
+				// created, never on earlier evidence. If the first attempt
+				// left files behind, keep them and report only its error.
+				if rmErr := os.Remove(o.Output); rmErr != nil && !os.IsNotExist(rmErr) && !dirNotEmpty(o.Output) {
 					err = errors.Join(err, rmErr)
 				}
 			}
@@ -830,19 +831,41 @@ func newPrivateDir(path string) error {
 }
 
 // removeEmptyRecord deletes the stdout/stderr files and directory Record
-// created for a command that never started. Each step is non-recursive, so
-// anything else found in the directory is left in place.
+// created for a command that never started. Only empty regular files are
+// removed, in case the child did run (exec can report no ProcessState when
+// waiting on it fails), and each step is non-recursive, so anything else
+// found in the directory is left in place.
 func removeEmptyRecord(dir string) error {
 	var errs []error
 	for _, name := range []string{"stdout.txt", "stderr.txt"} {
-		if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
+		path := filepath.Join(dir, name)
+		info, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if !info.Mode().IsRegular() || info.Size() != 0 {
+			// Keep output the command may have written; the directory stays too.
+			continue
+		}
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			errs = append(errs, err)
 		}
 	}
-	if err := os.Remove(dir); err != nil && !os.IsNotExist(err) {
+	if err := os.Remove(dir); err != nil && !os.IsNotExist(err) && !dirNotEmpty(dir) {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
+}
+
+// dirNotEmpty reports whether dir still holds entries, which makes a failed
+// non-recursive removal expected rather than an error worth reporting.
+func dirNotEmpty(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	return err == nil && len(entries) > 0
 }
 
 func sleepContext(ctx context.Context, d time.Duration) bool {
