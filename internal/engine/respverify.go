@@ -318,17 +318,25 @@ func payloadOf(cp CapturedPacket) []byte {
 
 // detectProto picks the application protocol for reply comparison from the
 // canonical port on either endpoint, confirmed by the server stream parsing
-// cleanly (Modbus/TCP on 502, DNP3 on 20000).
+// cleanly (Modbus/TCP on 502, DNP3 on 20000). A port match whose stream does not
+// parse falls back to protoNone so the byte-for-byte compare and byte-count check
+// apply; otherwise a truncated or padded non-Modbus/DNP3 reply would go unnoticed.
 func detectProto(f *Flow, exp []byte) proto {
+	if len(exp) == 0 {
+		return protoNone
+	}
 	onPort := func(p uint16) bool { return f.Server.Port == p || f.Client.Port == p }
 
 	if onPort(502) {
-		return protoModbus
+		if adus, _, err := dissect.ParseModbusStream(exp); err == nil && len(adus) > 0 {
+			return protoModbus
+		}
+		return protoNone
 	}
 	if onPort(20000) {
-		return protoDNP3
-	}
-	if len(exp) == 0 {
+		if frames, _, err := dissect.ParseDNP3Stream(exp); err == nil && len(frames) > 0 {
+			return protoDNP3
+		}
 		return protoNone
 	}
 	// No canonical port: fall back to a clean full-stream parse.
