@@ -64,6 +64,99 @@ func TestRunTCPSemanticClientHalfCloseAllowsResponse(t *testing.T) {
 	}
 }
 
+// timingCloseSession builds a captured exchange: the client sends "ping" at 0,
+// the server answers "pong" at 10 ms and the client FIN follows at 300 ms.
+func timingCloseSession() *Session {
+	session := tcpStreamTestSession([]tcpStreamTestSegment{{100, wire.FlagSYN, ""}, {101, 0, "ping"}, {105, wire.FlagFIN, ""}})
+	response := tcpStreamTestSession([]tcpStreamTestSegment{{500, 0, "pong"}}).Events[0]
+	response.Direction = ServerToClient
+	response.At = 10 * time.Millisecond
+	fin := session.Events[2]
+	fin.At = 300 * time.Millisecond
+	session.Events = append(session.Events[:2], response, fin)
+	for i := range session.Events {
+		session.Events[i].PacketIndex = i
+	}
+	return session
+}
+
+func runTimingCloseServer(t *testing.T) (net.Listener, chan error) {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := listener.(*net.TCPListener).SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			done <- err
+			return
+		}
+		defer conn.Close()
+		_ = conn.SetDeadline(time.Now().Add(2 * time.Second))
+		request := make([]byte, 4)
+		if _, err = io.ReadFull(conn, request); err == nil && string(request) != "ping" {
+			err = errors.New("unexpected request")
+		}
+		if err == nil {
+			_, err = conn.Write([]byte("pong"))
+		}
+		done <- err
+	}()
+	return listener, done
+}
+
+func TestRunTCPSemanticTimingToleratesServerCloseBeforeClientFIN(t *testing.T) {
+	listener, serverDone := runTimingCloseServer(t)
+	defer listener.Close()
+	result, err := RunTCPSemanticContext(context.Background(), TCPSemanticConfig{
+		Session: timingCloseSession(), Adapter: fourByteAdapter{}, Profile: ProfileTiming, Verify: VerifyStrict, Timeout: time.Second,
+		Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", listener.Addr().String())
+		},
+	})
+	if serverErr := <-serverDone; serverErr != nil {
+		t.Fatalf("server: %v (replay error: %v)", serverErr, err)
+	}
+	if err != nil || !result.Completed || !result.Matched || result.Sent != 1 || result.Received != 1 {
+		t.Fatalf("server close after final response failed timing replay: result=%+v err=%v", result, err)
+	}
+}
+
+func TestRunTCPSemanticTimingFailsWhenServerClosesBeforeExpectedResponse(t *testing.T) {
+	listener, serverDone := runTimingCloseServer(t)
+	defer listener.Close()
+	session := timingCloseSession()
+	// The server answers "ping" and closes, but the capture still expects a
+	// response to a second client request at 100 ms.
+	more := tcpStreamTestSession([]tcpStreamTestSegment{{105, 0, "more"}}).Events[0]
+	more.At = 100 * time.Millisecond
+	reply := session.Events[2]
+	reply.At = 110 * time.Millisecond
+	reply.Payload = []byte("done")
+	reply.Record = tcpStreamTestSession([]tcpStreamTestSegment{{504, 0, "done"}}).Events[0].Record
+	fin := session.Events[3]
+	fin.Record = tcpStreamTestSession([]tcpStreamTestSegment{{109, wire.FlagFIN, ""}}).Events[0].Record
+	session.Events = append(session.Events[:3:3], more, reply, fin)
+	for i := range session.Events {
+		session.Events[i].PacketIndex = i
+	}
+	result, err := RunTCPSemanticContext(context.Background(), TCPSemanticConfig{
+		Session: session, Adapter: fourByteAdapter{}, Profile: ProfileTiming, Verify: VerifyStrict, Timeout: time.Second,
+		Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "tcp", listener.Addr().String())
+		},
+	})
+	<-serverDone
+	if err == nil || result.Completed || result.Matched {
+		t.Fatalf("server close before expected response was accepted: result=%+v err=%v", result, err)
+	}
+}
+
 func TestRunTCPSemanticRejectsMissingPrefixBeforeDial(t *testing.T) {
 	session := tcpStreamTestSession([]tcpStreamTestSegment{{100, wire.FlagSYN, ""}, {103, 0, "ping"}})
 	dialed := false
