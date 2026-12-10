@@ -102,8 +102,19 @@ func ReTerminateContext(ctx context.Context, cfg ReTermConfig) (res *ReTermResul
 	}
 	explain := func(err error) error {
 		var remote *net.OpError
-		if err != nil && certificateRequested.Load() && errors.As(err, &remote) && remote.Op == "remote error" {
+		if err == nil || !certificateRequested.Load() {
+			return err
+		}
+		if errors.As(err, &remote) && remote.Op == "remote error" {
 			return fmt.Errorf("%w (the server requested a TLS client certificate and none was presented; this target requires mutual TLS)", err)
+		}
+		// A server that rejects the empty certificate may close while client
+		// data is still unread, so the reset can overtake its alert (always
+		// possible, and usual on Windows). Before any response has arrived,
+		// the missing certificate is still the likely cause.
+		reset := connectionDropped(err)
+		if reset && (res == nil || len(res.Responses) == 0) {
+			return fmt.Errorf("%w (the server requested a TLS client certificate and none was presented, then dropped the connection before answering; this target probably requires mutual TLS)", err)
 		}
 		return err
 	}

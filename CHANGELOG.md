@@ -77,6 +77,8 @@ qualified in the software-lab profile.
 - Accept captured server names containing underscores.
 - Say when a live TLS replay fails because the server requires a client
   certificate.
+  This also covers a server that drops the connection instead of
+  delivering its alert, as commonly seen on Windows.
 - Explain why a captured TLS session cannot be decrypted: old protocol
   version, renegotiation, unsupported suite by name, or a resumed session the
   recorder logged no secret for.
