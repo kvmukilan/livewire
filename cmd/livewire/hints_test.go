@@ -205,6 +205,14 @@ func TestExistingStateDirHintIsNotACaptureHint(t *testing.T) {
 			t.Errorf("%v: existing -state-dir should point at -resume or a new directory:\n%s", args, got)
 		}
 	}
+	file := filepath.Join(t.TempDir(), "run1")
+	if e := os.WriteFile(file, nil, 0o600); e != nil {
+		t.Fatal(e)
+	}
+	fileErr := os.Mkdir(file, 0o700)
+	if got := joined(errorHints("live", []string{"issue.pcap", "-state-dir", file}, fileErr)); strings.Contains(got, "state directory") || strings.Contains(got, "-resume") || !strings.Contains(got, "is not a folder") {
+		t.Errorf("an existing file given as -state-dir got a state-directory hint:\n%s", got)
+	}
 	// The capture itself given as a folder keeps the capture hint.
 	_, err = os.ReadFile(state)
 	if got := joined(errorHints("live", []string{state, "-t", "127.0.0.1"}, err)); !strings.Contains(got, "not a capture file") {

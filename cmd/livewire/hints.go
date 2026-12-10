@@ -175,8 +175,12 @@ func directoryHints(path string) []string {
 }
 
 // stateDirHints handles a -state-dir that already exists: durable state is
-// only ever started in a new directory.
+// only ever started in a new directory. An existing folder may be an earlier
+// run to resume; anything else is just in the way.
 func stateDirHints(path string) []string {
+	if info, err := os.Lstat(path); err == nil && !info.IsDir() {
+		return []string{fmt.Sprintf("Hint: \"%s\" already exists and is not a folder. Give -state-dir the path of a new directory, one that does not exist yet.", path)}
+	}
 	return []string{
 		fmt.Sprintf("Hint: the state directory \"%s\" already exists. To continue that run, use -resume %s with the same capture and replay options;", path, path),
 		"      to start a new run, give -state-dir a new directory.",
