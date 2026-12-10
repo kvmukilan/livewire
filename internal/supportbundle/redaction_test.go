@@ -92,6 +92,41 @@ func TestBundleRedactsCookieAndAPIKeyFields(t *testing.T) {
 	}
 }
 
+// outcome.tlsSecretsSource names where TLS secrets came from (none, embedded or
+// external); its name matches the "secret" marker but its value is not one, and
+// treating it as a secret erased that word from every string in the report.
+func TestBundleKeepsTLSSecretsSourceButRedactsRealSecrets(t *testing.T) {
+	text, err := bundleText(t, map[string]any{
+		"outcome":     map[string]any{"tlsSecretsSource": "none", "token": "t0k3nv4lu3"},
+		"variables":   map[string]any{"mqtt.password": "hunter2pw"},
+		"limitations": []any{"TLS secrets: none supplied; connect to nonexistent host failed", "login hunter2pw used t0k3nv4lu3"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"tlsSecretsSource": "none"`, "TLS secrets: none supplied", "nonexistent host"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("bundle lost %q:\n%s", want, text)
+		}
+	}
+	for _, secret := range []string{"hunter2pw", "t0k3nv4lu3"} {
+		if strings.Contains(text, secret) {
+			t.Errorf("bundle still contains %q:\n%s", secret, text)
+		}
+	}
+	// An unexpected value in the same field is not a known enumeration and stays redacted.
+	text, err = bundleText(t, map[string]any{
+		"outcome": map[string]any{"tlsSecretsSource": "x-s3cr3t-v4lu3"},
+		"note":    "saw x-s3cr3t-v4lu3",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text, "s3cr3t") {
+		t.Errorf("unexpected tlsSecretsSource value was not redacted:\n%s", text)
+	}
+}
+
 func TestBundleRejectsEveryPrivateKeyAndKeyLogForm(t *testing.T) {
 	random, secret := strings.Repeat("ab", 32), strings.Repeat("cd", 48)
 	for name, material := range map[string]string{
