@@ -10,6 +10,7 @@ import (
 	"github.com/kvmukilan/livewire/internal/backend"
 	"github.com/kvmukilan/livewire/internal/engine"
 	"github.com/kvmukilan/livewire/internal/pcapio"
+	"github.com/kvmukilan/livewire/internal/units"
 	"github.com/kvmukilan/livewire/internal/wire"
 )
 
@@ -82,10 +83,14 @@ func downloadFlow(t *testing.T, serverSegments, segmentSize int) *engine.Flow {
 }
 
 // driveDownload replays f through the same drive path a live replay uses.
+// A 30 s context deadline is only a safety net so a regression fails rather
+// than hangs; every case here must end on its own long before that.
 func driveDownload(t *testing.T, f *engine.Flow, r backend.Responder) (engine.Outcome, *backend.MockBackend) {
 	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 	b := backend.NewMock(r, wire.LinkEthernet, time.Unix(1700000000, 0))
-	out, _, err := defaultRunDependencies().drive(context.Background(), f, engine.Options{Seed: 7}, engine.ConvConfig{}, b)
+	out, _, err := defaultRunDependencies().drive(ctx, f, engine.Options{Seed: 7}, engine.ConvConfig{}, b)
 	if err != nil {
 		t.Fatalf("drive: %v", err)
 	}
@@ -123,10 +128,15 @@ func (m mssPeer) OnSend(frame []byte, now time.Time) [][]byte {
 			continue
 		}
 		payload := append([]byte(nil), p.Payload()[:p.PayloadLen()]...)
-		seq := p.Seq()
+		seq, flags := p.Seq(), p.Flags()
 		for off := 0; off < len(payload); off += m.mss {
 			end := min(off+m.mss, len(payload))
 			p.SetSeq(seq.AddDelta(uint32(off)))
+			if end < len(payload) {
+				p.SetFlags(flags &^ (wire.FlagPSH | wire.FlagFIN))
+			} else {
+				p.SetFlags(flags)
+			}
 			out = append(out, p.RebuildWithPayload(payload[off:end]))
 		}
 	}
@@ -183,5 +193,59 @@ func TestDriveStuckPeerStopsAfterIdleSteps(t *testing.T) {
 	}
 	if got := b.Received(); got > maxIdleSteps+10 {
 		t.Fatalf("stuck peer consumed %d frames, want at most %d", got, maxIdleSteps+10)
+	}
+}
+
+// streamingPeer delivers the captured download but, instead of closing,
+// answers every client frame with another 1000 bytes of in-order data: a
+// device that streams without end. Each frame is accepted and acknowledged,
+// so neither the idle count (before this fix) nor the retry budget ever ends
+// the replay; data beyond the captured stream must not count as progress.
+type streamingPeer struct {
+	*engine.MockPeer
+	template []byte // the withheld server FIN, reused as the data header
+	next     uint32 // next server sequence number to stream
+	frames   int
+}
+
+func (s *streamingPeer) OnSend(frame []byte, now time.Time) [][]byte {
+	if s.template == nil {
+		out := s.MockPeer.OnSend(frame, now)
+		for i, f := range out {
+			if p, err := wire.Parse(f, wire.LinkEthernet); err == nil && p.HasFlags(wire.FlagFIN) {
+				s.template, s.next = append([]byte(nil), f...), p.Seq().Uint32()
+				out = out[:i]
+				break
+			}
+		}
+		if s.template == nil {
+			return out
+		}
+		return append(out, s.stream())
+	}
+	return [][]byte{s.stream()}
+}
+
+func (s *streamingPeer) stream() []byte {
+	p, _ := wire.Parse(append([]byte(nil), s.template...), wire.LinkEthernet)
+	p.SetFlags(wire.FlagACK | wire.FlagPSH)
+	p.SetSeq(units.Seq(s.next))
+	s.next += 1000
+	s.frames++
+	return p.RebuildWithPayload(make([]byte, 1000))
+}
+
+func TestDriveEndlesslyStreamingPeerStops(t *testing.T) {
+	f := downloadFlow(t, 10, 100)
+	peer := &streamingPeer{MockPeer: engine.NewMockPeer(f, engine.BehaviorCompliant, engine.Options{Seed: 7})}
+	out, _ := driveDownload(t, f, peer)
+	want := fmt.Sprintf("no progress in %d steps", maxIdleSteps)
+	if !out.Aborted || out.Reason != want {
+		t.Fatalf("streaming peer ended with phase=%s aborted=%v reason=%q, want %q", out.Phase, out.Aborted, out.Reason, want)
+	}
+	// The captured stream is 1,002 bytes; 64 KiB of slack is at most 66
+	// frames of progress before the idle limit starts counting.
+	if peer.frames > maxIdleSteps+100 {
+		t.Fatalf("streaming peer sent %d frames, want at most %d", peer.frames, maxIdleSteps+100)
 	}
 }

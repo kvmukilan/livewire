@@ -38,8 +38,11 @@ func (o Outcome) Succeeded() bool { return o.Phase == PhaseClosed && !o.Aborted 
 // conversation, sends what it asks, feeds back received frames, and fires the
 // retransmit timer on a Recv timeout. A step is one received frame, timer
 // expiry or pacing wake. maxSteps bounds the steps taken without progress
-// (see progressMark), so a misbehaving peer can't hang the loop while a long
-// transfer, which may take any number of steps, is never cut off.
+// (see progressMark), so a misbehaving peer can't hang the loop, while a long
+// transfer that keeps advancing through the captured exchange is not cut off
+// however many live frames the device splits it into. Server data beyond the
+// captured stream (plus slack) is not progress, so a device that streams
+// without end is stopped too.
 func Drive(c *Conversation, b backend.PacketBackend, maxSteps int) (out Outcome, err error) {
 	return DriveContext(context.Background(), c, b, maxSteps)
 }
