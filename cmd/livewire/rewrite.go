@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"math"
 
 	"github.com/kvmukilan/livewire/internal/edit"
 	"github.com/kvmukilan/livewire/internal/orchestration"
@@ -46,6 +47,20 @@ func cmdRewrite(args []string) (retErr error) {
 	if inPath == "" || outPath == "" {
 		fs.Usage()
 		return fmt.Errorf("-in and -o are required")
+	}
+	// Reject out-of-range values here: the conversions below would otherwise
+	// truncate them silently (e.g. -ttl 256 writing TTL 0).
+	if *ttl < -1 || *ttl > 255 {
+		return fmt.Errorf("-ttl must be between 0 and 255 (or -1 to leave unchanged)")
+	}
+	if *seqShift > math.MaxUint32 {
+		return fmt.Errorf("-tcp-seq-shift must be between 0 and %d", uint32(math.MaxUint32))
+	}
+	if *vlanAdd < -1 || *vlanAdd > 4094 {
+		return fmt.Errorf("-vlan-add must be between 0 and 4094 (or -1 for none)")
+	}
+	if *vlanPCP < 0 || *vlanPCP > 7 {
+		return fmt.Errorf("-vlan-pcp must be between 0 and 7")
 	}
 
 	rules := &edit.Rules{PortMap: map[uint16]uint16{}}
@@ -120,6 +135,11 @@ func cmdRewrite(args []string) (retErr error) {
 	total := 0
 	err = in.eachRecord(func(rec *pcapio.Record) error {
 		total++
+		// VLAN tags only exist in Ethernet frames; pushing or stripping one
+		// on any other link type would corrupt the link header.
+		if (rules.StripVLAN || rules.PushVLAN != nil) && rec.LinkType != wire.LinkEthernet {
+			return fmt.Errorf("-vlan-add and -vlan-del need an Ethernet capture; packet %d has link type %s", total, linkName(rec.LinkType))
+		}
 		if w == nil {
 			link = rec.LinkType
 			w, err = pcapio.NewWriter(af, link, in.nanos)
