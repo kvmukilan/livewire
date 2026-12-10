@@ -2,7 +2,7 @@
 
 All notable changes to Livewire are documented here.
 
-## [Unreleased]
+## [1.5.1] - 2026-12-10
 
 Accuracy, trust, usability and live-replay fixes on top of 1.5.0. Not yet
 qualified in the software-lab profile.
@@ -114,6 +114,15 @@ qualified in the software-lab profile.
   setup troubleshooting covers the new hints. The examples README no longer
   mentions a `fuzz` command that does not exist.
 
+### Qualification
+
+- Add the `iec104` and `iec104-tls` lab cases to the application qualification
+  matrix for versions from 1.5.0 on. 1.5.0 itself was published source-only
+  without qualification, so 1.5.1 is the first release these rules apply to.
+- Require each software-lab qualification case to span thirty minutes instead
+  of two hours, for versions from 1.5.0 on. Evidence for earlier releases is
+  validated under its original two-hour rule.
+
 ### Dependencies
 
 - Bump `golang.org/x/crypto` to 0.59.0, `golang.org/x/sys` to 0.50.0 and
@@ -158,10 +167,7 @@ version is not yet qualified in the software-lab profile; the 1.3.0
   route previously exited 0. A difference from the recording still exits 0
   unless `-strict-exit` is given.
 - Print the differing values under each result instead of only `matched=false`.
-- Add `iec104` and `iec104-tls` cases to the replay lab and, from this
-  version, to the application qualification matrix.
-- Require each software-lab qualification case to span thirty minutes instead
-  of two hours, from this version. Evidence for earlier releases is unchanged.
+- Add `iec104` and `iec104-tls` cases to the replay lab.
 
 - Build every release, CI and qualification job with Go 1.26.11, which fixes
   GO-2026-6859 (net/http server crash) in the Go 1.26.10 standard library.
