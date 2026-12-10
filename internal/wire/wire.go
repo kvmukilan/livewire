@@ -96,7 +96,8 @@ type Packet struct {
 	// Layer 4.
 	l4Off      int
 	l4HdrLn    int
-	l4TotalLen int // L4 header+payload per IP length fields, clamped to buffer
+	l4TotalLen int  // L4 header+payload per IP length fields, clamped to buffer
+	l4Cut      bool // the IP length fields name more L4 bytes than were captured
 	payloadOff int
 	payloadLen int
 	isTCP      bool
@@ -332,7 +333,8 @@ func (p *Packet) parseL4() error {
 
 // ipIndicatedL4Len returns the transport length (header+payload) from the IP
 // length fields, clamped to the buffer. Using the IP length avoids counting
-// Ethernet min-frame padding, which would corrupt transport checksums.
+// Ethernet min-frame padding, which would corrupt transport checksums. When
+// the clamp applies (a snaplen-truncated capture) it records that in l4Cut.
 func (p *Packet) ipIndicatedL4Len() int {
 	b := p.Buf
 	var n int
@@ -359,6 +361,7 @@ func (p *Packet) ipIndicatedL4Len() int {
 	}
 	if avail := len(b) - p.l4Off; n > avail {
 		n = avail
+		p.l4Cut = true
 	}
 	return n
 }

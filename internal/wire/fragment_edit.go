@@ -119,9 +119,10 @@ type FragmentEdit struct {
 
 // BeginFragmentEdit must be called before editing a frame in place. ok is
 // false when the frame holds a whole datagram, where RecalcChecksums is the
-// right tool. Otherwise edit the addresses, ports and TCP header fields and
-// then call Finish, which adjusts the stored transport checksum by exactly the
-// change made (RFC 1624) instead of recomputing it over an incomplete segment.
+// right tool. It is true for a fragment or a snaplen-truncated capture: then
+// edit the addresses, ports and TCP header fields and call Finish, which
+// adjusts the stored transport checksum by exactly the change made (RFC 1624)
+// instead of recomputing it over an incomplete segment.
 func (p *Packet) BeginFragmentEdit() (edit FragmentEdit, ok bool) {
 	if !p.partialDatagram() {
 		return FragmentEdit{}, false
