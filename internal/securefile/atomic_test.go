@@ -140,6 +140,86 @@ func TestCloseFailureDoesNotPublishArtifact(t *testing.T) {
 	}
 }
 
+// withoutHardLinks simulates a FAT or exFAT volume, where link creation fails.
+// before, if set, runs inside the failing link call.
+func withoutHardLinks(t *testing.T, before func(newname string)) {
+	t.Helper()
+	orig := linkFile
+	t.Cleanup(func() { linkFile = orig })
+	linkFile = func(oldname, newname string) error {
+		if before != nil {
+			before(newname)
+		}
+		return &os.LinkError{Op: "link", Old: oldname, New: newname, Err: errors.New("hard links not supported")}
+	}
+}
+
+func TestWriteFileAtomicPublishesWithoutHardLinks(t *testing.T) {
+	withoutHardLinks(t, nil)
+	dir := t.TempDir()
+	target := filepath.Join(dir, "issue.pcap")
+	if err := WriteFileAtomic(target, []byte("capture")); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(target)
+	if err != nil || string(data) != "capture" {
+		t.Fatalf("data=%q err=%v", data, err)
+	}
+	assertNoTemporaryFiles(t, dir)
+}
+
+func TestCommitWithoutHardLinksNeverReplacesTargetCreatedAfterCreate(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "report.json")
+	withoutHardLinks(t, func(newname string) {
+		if err := os.WriteFile(newname, []byte("original"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if err := WriteFileAtomic(target, []byte("replacement")); err == nil {
+		t.Fatal("existing target was replaced")
+	}
+	data, err := os.ReadFile(target)
+	if err != nil || string(data) != "original" {
+		t.Fatalf("existing target changed: data=%q err=%v", data, err)
+	}
+	assertNoTemporaryFiles(t, dir)
+}
+
+func TestRenameNoReplaceRefusesExistingTarget(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src")
+	dst := filepath.Join(dir, "dst")
+	if err := os.WriteFile(src, []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dst, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := renameNoReplace(src, dst); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("renameNoReplace error = %v, want an exists error", err)
+	}
+	if data, err := os.ReadFile(dst); err != nil || string(data) != "original" {
+		t.Fatalf("existing target changed: data=%q err=%v", data, err)
+	}
+	if _, err := os.Stat(src); err != nil {
+		t.Fatalf("source lost after refused rename: %v", err)
+	}
+}
+
+func assertNoTemporaryFiles(t *testing.T, dir string) {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.Contains(entry.Name(), ".tmp-") {
+			t.Fatalf("temporary file leaked: %s", entry.Name())
+		}
+	}
+}
+
 func mustStat(t *testing.T, path string) os.FileInfo {
 	t.Helper()
 	info, err := os.Stat(path)
