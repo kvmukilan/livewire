@@ -48,8 +48,10 @@ newer; everything else needs only Go.
 Releases are cut from a tag. Before tagging:
 
 1. Add the version section to `CHANGELOG.md`.
-2. Set the version in `internal/buildinfo/buildinfo.go` and the release named at
-   the top of each download block in `docs/SETUP.md`.
+2. Set the version in `internal/buildinfo/buildinfo.go`. Once the release's
+   binaries are published, point the download blocks in `docs/SETUP.md` and the
+   README's Install section at it, and update their "latest release with
+   binaries" notes; until then they must name a release whose assets exist.
 3. On Windows with Go 1.26.11, run `./scripts/release.ps1 -Version <x.y.z>`. It
    writes `dist/v<x.y.z>/`. Commit only `SHA256SUMS` and the SBOM from it; the
    binaries are ignored.

@@ -25,16 +25,16 @@ process: tank level, setpoint, pump state, pressure.
 
 To replay the capture against it:
 
-```sh
-python examples/modbus_lab.py server                           # terminal 1, listens on 502
-livewire live examples/modbus-session.pcap -t 127.0.0.1        # terminal 2
-```
-
 The commands assume a clone of this repository
 (`git clone https://github.com/kvmukilan/livewire.git`); release downloads do not
 include `examples/`. On Linux, port 502 is privileged and the interpreter is
 usually `python3`, so start the server with
 `sudo python3 examples/modbus_lab.py server`.
+
+```sh
+python examples/modbus_lab.py server                           # terminal 1, listens on 502
+livewire live examples/modbus-session.pcap -t 127.0.0.1        # terminal 2
+```
 
 which reports:
 
