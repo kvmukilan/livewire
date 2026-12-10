@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -131,6 +132,52 @@ func TestVerifyOffByDefault(t *testing.T) {
 	}
 	if len(out.Mismatches) != 0 {
 		t.Fatalf("verification should be off by default, got %d mismatch(es)", len(out.Mismatches))
+	}
+}
+
+// A canonical port alone must not select a framed protocol: a non-Modbus/DNP3
+// stream on 502 or 20000 (either endpoint) is compared byte-for-byte, so a
+// truncated live reply is still reported.
+func TestVerifyPortHintRequiresCleanParse(t *testing.T) {
+	req := []byte("GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+	resp := []byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n\r\n")
+	cases := []struct {
+		name         string
+		sport, dport uint16
+	}{
+		{"server 8080", 5000, 8080},
+		{"server 502", 5000, 502},
+		{"server 20000", 5000, 20000},
+		{"client 20000", 20000, 8080},
+		{"client 502", 502, 8080},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := ExtractFlows(session("10.0.0.9", "10.0.0.1", tc.sport, tc.dport, req, resp))[0]
+			v := newRespVerifier(f, VerifyLenient)
+			v.deliver(0, resp[:10])
+			v.check()
+			v.finish()
+			var structural []Mismatch
+			for _, m := range v.all {
+				if m.Structural {
+					structural = append(structural, m)
+				}
+			}
+			want := fmt.Sprintf("response bytes count differs: expected %d, received 10", len(resp))
+			if len(structural) != 1 || structural[0].Detail != want {
+				t.Fatalf("want one structural mismatch %q, got %+v", want, v.all)
+			}
+			if v.proto != protoNone {
+				t.Fatalf("HTTP stream must not be framed, got proto %d", v.proto)
+			}
+		})
+	}
+
+	// A genuine Modbus stream on 502 still uses the framed path.
+	f := ExtractFlows(session("10.0.0.9", "10.0.0.1", 5000, 502, mbReq, mbResp))[0]
+	if v := newRespVerifier(f, VerifyLenient); v.proto != protoModbus {
+		t.Fatalf("Modbus on 502 should be framed, got proto %d", v.proto)
 	}
 }
 
