@@ -271,11 +271,7 @@ func keyLogCandidates(capture string) []string {
 }
 
 func ftpNeedsKeyLog(session *replay.Session) bool {
-	client, _, err := replay.TCPPayloadStreams(session)
-	if err != nil {
-		return session.Server.Port == 990
-	}
-	return session.Server.Port == 990 || strings.Contains(strings.ToUpper(string(client)), "AUTH TLS\r\n")
+	return replayintent.NeedsKeyLog(session)
 }
 
 // sshPasswordEnv supplies an SSH password without putting it on the command

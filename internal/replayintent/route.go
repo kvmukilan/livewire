@@ -4,9 +4,9 @@ package replayintent
 import (
 	"github.com/kvmukilan/livewire/internal/adapters"
 	"github.com/kvmukilan/livewire/internal/dissect"
+	"github.com/kvmukilan/livewire/internal/ftpreplay"
 	"github.com/kvmukilan/livewire/internal/replay"
 	"math"
-	"strings"
 )
 
 type Kind string
@@ -54,12 +54,16 @@ func IsTLS(s *replay.Session) bool {
 	c, v, e := replay.TCPPayloadStreams(s)
 	return e == nil && (dissect.DetectTLS(c).IsTLS || dissect.DetectTLS(v).IsTLS)
 }
+
+// NeedsKeyLog reports whether an FTP control session is implicit FTPS or
+// upgraded with an accepted AUTH TLS. A refused AUTH TLS stays in clear text.
 func NeedsKeyLog(s *replay.Session) bool {
 	if s == nil {
 		return false
 	}
-	c, _, _ := replay.TCPPayloadStreams(s)
-	return s.Server.Port == 990 || strings.Contains(strings.ToUpper(string(c)), "AUTH TLS\r\n")
+	c, v, _ := replay.TCPPayloadStreams(s)
+	_, explicit := ftpreplay.ExplicitTLSUpgrade(c, v)
+	return s.Server.Port == 990 || explicit
 }
 
 // A positive port hint alone is not enough to override opaque classification.

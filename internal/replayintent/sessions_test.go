@@ -17,6 +17,34 @@ func tlsSession(id string, clientPort, serverPort uint16, serverIP string) *repl
 		Events: []replay.Event{{Direction: replay.ClientToServer, Record: &pcapio.Record{}, Payload: hello}}}
 }
 
+func ftpControl(lines ...string) *replay.Session {
+	s := &replay.Session{ID: "tcp-0", Transport: replay.TransportTCP,
+		Client: replay.Endpoint{IP: netip.MustParseAddr("192.0.2.10"), Port: 41000},
+		Server: replay.Endpoint{IP: netip.MustParseAddr("192.0.2.20"), Port: 21}}
+	for i, line := range lines {
+		direction := replay.ServerToClient
+		if strings.HasPrefix(line, "C:") {
+			direction = replay.ClientToServer
+		}
+		s.Events = append(s.Events, replay.Event{PacketIndex: i, Direction: direction, Payload: []byte(line[2:] + "\r\n")})
+	}
+	return s
+}
+
+// A refused AUTH TLS leaves the control connection in clear text, so the
+// capture must not demand a key log.
+func TestNeedsKeyLogFollowsAUTHTLSReply(t *testing.T) {
+	refused := ftpControl("S:220 ready", "C:AUTH TLS", "S:500 unknown command", "C:USER anonymous", "S:331 password",
+		"C:PASS x", "S:230 in", "C:QUIT", "S:221 bye")
+	if NeedsKeyLog(refused) {
+		t.Fatal("refused AUTH TLS demanded a key log")
+	}
+	accepted := ftpControl("S:220 ready", "C:AUTH TLS", "S:234 proceed")
+	if !NeedsKeyLog(accepted) {
+		t.Fatal("accepted AUTH TLS did not demand a key log")
+	}
+}
+
 func TestDetectRunsSeveralTLSSessionsToOneServer(t *testing.T) {
 	trace := &replay.Trace{Sessions: []*replay.Session{tlsSession("tcp-0", 40000, 19998, "192.0.2.42"), tlsSession("tcp-1", 40001, 19998, "192.0.2.42")}}
 	route := Detect(trace, nil)

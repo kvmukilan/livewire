@@ -42,10 +42,8 @@ func BuildScript(session *replay.Session, keylog *tlsreplay.KeyLog) (Script, err
 	clientTLS := findTLSStart(client.Data, 0)
 	serverTLS := findTLSStart(server.Data, 0)
 	implicit := clientTLS == 0 && serverTLS == 0 && dissect.DetectTLS(client.Data).IsTLS
-	authEnd := bytes.Index(bytes.ToUpper(client.Data), []byte("AUTH TLS\r\n"))
-	explicit := authEnd >= 0
+	authEnd, explicit := ExplicitTLSUpgrade(client.Data, server.Data)
 	if explicit {
-		authEnd += len("AUTH TLS\r\n")
 		clientTLS = findTLSStart(client.Data, authEnd)
 		serverTLS = findTLSStart(server.Data, 0)
 		if clientTLS < 0 || serverTLS < 0 {
@@ -98,6 +96,70 @@ func BuildScript(session *replay.Session, keylog *tlsreplay.KeyLog) (Script, err
 	}
 	sortTurns(turns)
 	return checkedScript(turns, explicit, implicit)
+}
+
+const authTLS = "AUTH TLS\r\n"
+
+// ExplicitTLSUpgrade finds the client's AUTH TLS command and reports where it
+// ends (-1 if absent) and whether it started explicit FTPS. Only a 2xx final
+// reply switches the control connection to TLS. Clients such as FileZilla,
+// lftp and curl --ssl continue in clear text after a refusal (500, 502, 504,
+// 530). A capture that ends before the reply is treated as an upgrade, so its
+// TLS records are still required.
+func ExplicitTLSUpgrade(client, server []byte) (authEnd int, upgraded bool) {
+	commands := 0
+	for start := 0; start < len(client); commands++ {
+		if len(client)-start >= len(authTLS) && bytes.EqualFold(client[start:start+len(authTLS)], []byte(authTLS)) {
+			// Replies are the greeting, then one final reply per command.
+			code, ok := finalReplyCode(server, commands+1)
+			return start + len(authTLS), !ok || code/100 == 2
+		}
+		next := bytes.IndexByte(client[start:], '\n')
+		if next < 0 {
+			break
+		}
+		start += next + 1
+	}
+	return -1, false
+}
+
+// finalReplyCode returns the code of the index-th complete final reply in a
+// server control stream, skipping 1xx preliminary replies and following
+// multi-line replies to their closing line.
+func finalReplyCode(server []byte, index int) (int, bool) {
+	multi := ""
+	for {
+		end := bytes.IndexByte(server, '\n')
+		if end < 0 {
+			return 0, false
+		}
+		line := strings.TrimRight(string(server[:end]), "\r")
+		server = server[end+1:]
+		if len(line) < 3 || line[0] < '0' || line[0] > '9' || line[1] < '0' || line[1] > '9' || line[2] < '0' || line[2] > '9' {
+			continue
+		}
+		if multi != "" && line[:3] != multi {
+			continue
+		}
+		if len(line) > 3 && line[3] == '-' {
+			if multi == "" {
+				multi = line[:3]
+			}
+			continue
+		}
+		if len(line) > 3 && line[3] != ' ' {
+			continue
+		}
+		multi = ""
+		code, _ := strconv.Atoi(line[:3])
+		if code/100 == 1 {
+			continue
+		}
+		if index == 0 {
+			return code, true
+		}
+		index--
+	}
 }
 
 func timedPlainTurns(client, server replay.TCPStreamTimeline, clientEnd, serverEnd int) ([]Turn, error) {
