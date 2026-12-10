@@ -43,6 +43,10 @@ func TestNeedsKeyLogFollowsAUTHTLSReply(t *testing.T) {
 	if !NeedsKeyLog(accepted) {
 		t.Fatal("accepted AUTH TLS did not demand a key log")
 	}
+	retried := ftpControl("S:220 hi", "C:AUTH TLS", "S:431 later", "C:AUTH TLS", "S:234 ok")
+	if !NeedsKeyLog(retried) {
+		t.Fatal("AUTH TLS accepted on retry did not demand a key log")
+	}
 }
 
 func TestDetectRunsSeveralTLSSessionsToOneServer(t *testing.T) {

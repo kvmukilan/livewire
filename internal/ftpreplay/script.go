@@ -100,19 +100,30 @@ func BuildScript(session *replay.Session, keylog *tlsreplay.KeyLog) (Script, err
 
 const authTLS = "AUTH TLS\r\n"
 
-// ExplicitTLSUpgrade finds the client's AUTH TLS command and reports where it
-// ends (-1 if absent) and whether it started explicit FTPS. Only a 2xx final
-// reply switches the control connection to TLS. Clients such as FileZilla,
-// lftp and curl --ssl continue in clear text after a refusal (500, 502, 504,
-// 530). A capture that ends before the reply is treated as an upgrade, so its
-// TLS records are still required.
+// ExplicitTLSUpgrade reports whether the client's AUTH TLS commands started
+// explicit FTPS, and where the AUTH TLS that did so ends (otherwise the end of
+// the last AUTH TLS, or -1 if there is none). Clients such as FileZilla, lftp
+// and curl --ssl continue in clear text after a refusal (500, 502, 504, 530),
+// and a client may retry after a transient refusal (431), so each AUTH TLS is
+// judged by its own final reply. An AUTH TLS upgrades when its reply is 2xx,
+// when the capture ends before its reply (so TLS records are still required),
+// or when the client follows it directly with a TLS record.
+//
+// Replies are matched by count: the greeting, then one final reply per
+// command. A capture that starts after the greeting shifts this by one, so a
+// refused AUTH TLS followed by a 2xx reply to the next command is read as
+// accepted, and BuildScript then reports missing TLS records.
 func ExplicitTLSUpgrade(client, server []byte) (authEnd int, upgraded bool) {
+	authEnd = -1
 	commands := 0
 	for start := 0; start < len(client); commands++ {
 		if len(client)-start >= len(authTLS) && bytes.EqualFold(client[start:start+len(authTLS)], []byte(authTLS)) {
-			// Replies are the greeting, then one final reply per command.
-			code, ok := finalReplyCode(server, commands+1)
-			return start + len(authTLS), !ok || code/100 == 2
+			authEnd = start + len(authTLS)
+			// TLS right after the command also proves an upgrade, whatever the
+			// matched reply says.
+			if code, ok := finalReplyCode(server, commands+1); !ok || code/100 == 2 || tlsRecordAt(client, authEnd) {
+				return authEnd, true
+			}
 		}
 		next := bytes.IndexByte(client[start:], '\n')
 		if next < 0 {
@@ -120,7 +131,7 @@ func ExplicitTLSUpgrade(client, server []byte) (authEnd int, upgraded bool) {
 		}
 		start += next + 1
 	}
-	return -1, false
+	return authEnd, false
 }
 
 // finalReplyCode returns the code of the index-th complete final reply in a
@@ -203,15 +214,20 @@ func sortTurns(turns []Turn) {
 
 func findTLSStart(data []byte, start int) int {
 	for i := start; i+5 <= len(data); i++ {
-		if data[i] < 20 || data[i] > 23 || data[i+1] != 3 {
-			continue
-		}
-		n := int(data[i+3])<<8 | int(data[i+4])
-		if n > 0 && i+5+n <= len(data) {
+		if tlsRecordAt(data, i) {
 			return i
 		}
 	}
 	return -1
+}
+
+// tlsRecordAt reports whether a complete TLS record starts at data[i].
+func tlsRecordAt(data []byte, i int) bool {
+	if i < 0 || i+5 > len(data) || data[i] < 20 || data[i] > 23 || data[i+1] != 3 {
+		return false
+	}
+	n := int(data[i+3])<<8 | int(data[i+4])
+	return n > 0 && i+5+n <= len(data)
 }
 
 func checkedScript(turns []Turn, explicit, implicit bool) (Script, error) {

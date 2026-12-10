@@ -220,6 +220,45 @@ func TestAcceptedAUTHTLSStillRequiresEncryptedRecords(t *testing.T) {
 	if end, upgraded := ExplicitTLSUpgrade(client, server); upgraded || end < 0 {
 		t.Fatalf("end=%d upgraded=%v", end, upgraded)
 	}
+	// Without the greeting the refusal is still matched to the next reply.
+	noGreeting := capturedFTP("C:AUTH TLS", "S:530 no", "C:USER anonymous", "S:331 password", "C:QUIT", "S:221 bye")
+	if script, err := BuildScript(noGreeting, nil); err != nil || script.Explicit {
+		t.Fatalf("script=%+v err=%v", script, err)
+	}
+}
+
+// A client may retry AUTH TLS after a transient refusal. The accepted retry,
+// not the first attempt, decides explicit FTPS and where TLS starts.
+func TestRetriedAUTHTLSIsExplicitFTPS(t *testing.T) {
+	record := []byte{22, 3, 1, 0, 1, 1}
+	for _, tc := range []struct{ name, secondReply string }{
+		{"accepted retry", "234 ok"},
+		// TLS right after the command proves the upgrade even if the
+		// matched reply looks like a refusal.
+		{"tls follows refusal-looking reply", "431 later"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			session := &replay.Session{ID: "tcp-0", Transport: replay.TransportTCP, Events: []replay.Event{
+				{PacketIndex: 0, Direction: replay.ServerToClient, Payload: []byte("220 hi\r\n")},
+				{PacketIndex: 1, Direction: replay.ClientToServer, Payload: []byte("AUTH TLS\r\n")},
+				{PacketIndex: 2, Direction: replay.ServerToClient, Payload: []byte("431 later\r\n")},
+				{PacketIndex: 3, Direction: replay.ClientToServer, Payload: []byte("AUTH TLS\r\n")},
+				{PacketIndex: 4, Direction: replay.ServerToClient, Payload: []byte(tc.secondReply + "\r\n")},
+				{PacketIndex: 5, Direction: replay.ClientToServer, Payload: record},
+				{PacketIndex: 6, Direction: replay.ServerToClient, Payload: record},
+			}}
+			client, server, err := replay.TCPPayloadStreams(session)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if end, upgraded := ExplicitTLSUpgrade(client, server); !upgraded || end != 2*len(authTLS) {
+				t.Fatalf("end=%d upgraded=%v", end, upgraded)
+			}
+			if _, err := BuildScript(session, nil); err == nil || !strings.Contains(err.Error(), "key log") {
+				t.Fatalf("error=%v", err)
+			}
+		})
+	}
 }
 
 // RFC 959 does not require parentheses around the PASV endpoint, and some
