@@ -1,0 +1,84 @@
+name: Native qualification checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_commit:
+        description: Full 40-character commit SHA of the frozen candidate
+        required: true
+        type: string
+      source_digest:
+        description: Expected qualification SourceDigest (lowercase SHA256)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Records the native Windows and Linux check bundles that the software-lab
+# stable gate binds, on GitHub-hosted runners. The candidate is checked out
+# separately from this workflow's own tooling, and the recorder refuses a
+# checkout whose commit or source digest differs from the inputs.
+jobs:
+  checks:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: windows-amd64, os: windows-latest}
+          - {platform: linux-amd64, os: ubuntu-latest}
+    env:
+      GOTOOLCHAIN: local
+      GH_TOKEN: ${{ github.token }}
+      CANDIDATE_COMMIT: ${{ inputs.candidate_commit }}
+      EXPECTED_SOURCE: ${{ inputs.source_digest }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - name: Check out the recorder
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: tooling
+          persist-credentials: false
+      - name: Check out the frozen candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.candidate_commit }}
+          path: src
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.11'
+          cache: true
+          cache-dependency-path: src/go.sum
+      - name: Record the check bundle
+        shell: python {0}
+        run: |
+          import os, pathlib, subprocess, sys
+          assert sys.version_info >= (3, 11), 'Python 3.11 or newer is required'
+          work = pathlib.Path(os.environ['GITHUB_WORKSPACE'])
+          out = pathlib.Path(os.environ['RUNNER_TEMP']) / 'native-checks'
+          subprocess.run([
+              sys.executable, str(work / 'tooling' / '.github' / 'scripts' / 'native_checks.py'),
+              '--src', str(work / 'src'), '--out', str(out),
+              '--commit', os.environ['CANDIDATE_COMMIT'], '--digest', os.environ['EXPECTED_SOURCE'],
+              '--platform', os.environ['PLATFORM'],
+          ], check=True)
+      - name: Upload the passing bundle
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-checks-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-checks/
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diagnostics-native-checks-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-checks/
+          if-no-files-found: ignore
+          retention-days: 14
