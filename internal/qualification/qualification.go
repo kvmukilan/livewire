@@ -510,8 +510,9 @@ func Record(ctx context.Context, o RecordOptions) (RecordResult, error) {
 		result.ExitCode = &code
 	default:
 		// The command never started, which is an operator error rather than an
-		// observed behavior.
-		return RecordResult{}, runErr
+		// observed behavior. Remove the empty transcript this call created so a
+		// corrected retry can reuse the same output path.
+		return RecordResult{}, errors.Join(runErr, removeEmptyRecord(o.Output))
 	}
 	result.ExitMatched = !result.TimedOut && result.ExitCode != nil && *result.ExitCode == o.ExpectedExit
 	for _, name := range []string{"stdout.txt", "stderr.txt"} {
@@ -585,6 +586,13 @@ func Soak(ctx context.Context, o SoakOptions) (SoakResult, error) {
 		}
 		result, err := Record(ctx, RecordOptions{Output: filepath.Join(o.Output, fmt.Sprintf("attempt-%d", attempts)), Timeout: o.Timeout, ExpectedExit: o.ExpectedExit, Argv: argv, SourceDigest: o.SourceDigest})
 		if err != nil {
+			if attempts == 1 {
+				// Nothing was recorded; os.Remove only succeeds on the empty
+				// directory this call created, never on earlier evidence.
+				if rmErr := os.Remove(o.Output); rmErr != nil && !os.IsNotExist(rmErr) {
+					err = errors.Join(err, rmErr)
+				}
+			}
 			return SoakResult{}, err
 		}
 		if ctx.Err() != nil {
@@ -819,6 +827,22 @@ func newPrivateDir(path string) error {
 		return err
 	}
 	return os.Mkdir(path, 0o700)
+}
+
+// removeEmptyRecord deletes the stdout/stderr files and directory Record
+// created for a command that never started. Each step is non-recursive, so
+// anything else found in the directory is left in place.
+func removeEmptyRecord(dir string) error {
+	var errs []error
+	for _, name := range []string{"stdout.txt", "stderr.txt"} {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil && !os.IsNotExist(err) {
+			errs = append(errs, err)
+		}
+	}
+	if err := os.Remove(dir); err != nil && !os.IsNotExist(err) {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 func sleepContext(ctx context.Context, d time.Duration) bool {
