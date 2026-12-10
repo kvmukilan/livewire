@@ -128,7 +128,7 @@ func TestRequestsAfterShutdownFailCleanly(t *testing.T) {
 // "evil<U+202E>gnpacp.exe"-style names read as something else.
 func TestUploadRejectsInvisibleAndReorderingCharacters(t *testing.T) {
 	s, h, dir := hardeningServer(t)
-	for _, name := range []string{"a‮b.pcap", "a⁦b.pcap", "a‏b.pcap", "a\u0085b.pcap", "a\u009bb.pcap", "a b.pcap", "a\xffb.pcap"} {
+	for _, name := range []string{"a\u202eb.pcap", "a\u2066b.pcap", "a\u200fb.pcap", "a\u0085b.pcap", "a\u009bb.pcap", "a\u2028b.pcap", "a\xffb.pcap"} {
 		w := hardeningRequest(h, http.MethodPost, "/api/upload?kind=capture&name="+url.QueryEscape(name), "data", map[string]string{"Content-Type": "application/octet-stream", "X-Livewire-CSRF": s.CSRFToken()})
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("name %q: status=%d body=%s", name, w.Code, w.Body.String())

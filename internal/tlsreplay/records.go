@@ -35,24 +35,6 @@ func parseRecords(stream []byte) ([]record, error) {
 	return recs, nil
 }
 
-// handshakeParams pulls the client random, cipher suite, and version from the
-// plaintext ClientHello and ServerHello.
-func handshakeParams(c2s, s2c []byte) (clientRandom []byte, suite uint16, ver tlsVersion, err error) {
-	cr, e := clientHelloRandom(c2s)
-	if e != nil {
-		return nil, 0, 0, e
-	}
-	suite, isTLS13, e := serverHelloParams(s2c)
-	if e != nil {
-		return nil, 0, 0, e
-	}
-	v := verTLS12
-	if isTLS13 {
-		v = verTLS13
-	}
-	return cr, suite, v, nil
-}
-
 // firstHandshake returns the complete first handshake message body. Handshake
 // messages may span multiple TLS records, so record framing and handshake
 // framing are reassembled independently and truncation is never accepted.
@@ -105,18 +87,6 @@ func clientHelloRandom(c2s []byte) ([]byte, error) {
 		return nil, fmt.Errorf("tlsreplay: ClientHello too short for random")
 	}
 	return body[2 : 2+32], nil // client_version(2) then random(32)
-}
-
-// serverHelloRandom returns the 32-byte server random from a ServerHello (type 2).
-func serverHelloRandom(s2c []byte) ([]byte, error) {
-	body, err := firstHandshake(s2c, 2)
-	if err != nil {
-		return nil, err
-	}
-	if len(body) < 2+32 {
-		return nil, fmt.Errorf("tlsreplay: ServerHello too short for random")
-	}
-	return body[2 : 2+32], nil
 }
 
 // serverHello is the public negotiation result the decryptor needs.

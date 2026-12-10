@@ -24,14 +24,6 @@ import (
 // SHA256/SHA384, with or without encrypt-then-MAC), and TLS 1.3 with AES-GCM
 // or ChaCha20-Poly1305, including key updates and accepted early data.
 
-// tlsVersion tags the record layer in use.
-type tlsVersion uint8
-
-const (
-	verTLS12 tlsVersion = iota
-	verTLS13
-)
-
 // suiteParams describes the record protection of a negotiated cipher suite.
 type suiteParams struct {
 	keyLen  int

@@ -241,9 +241,9 @@ func TestDecryptReportsTLS12Renegotiation(t *testing.T) {
 }
 
 func TestUnsupportedSuiteErrorNamesTheSuite(t *testing.T) {
-	c2s, s2c, keylog := synthetic12(t, tls.VersionTLS12, 0xC02F, false)
+	c2s, _, keylog := synthetic12(t, tls.VersionTLS12, 0xC02F, false)
 	random := randomBytes(t, 32)
-	s2c = syntheticServerHello(tls.VersionTLS12, random, tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA)
+	s2c := syntheticServerHello(tls.VersionTLS12, random, tls.TLS_RSA_WITH_3DES_EDE_CBC_SHA)
 	_, err := decryptSynthetic(t, c2s, s2c, keylog)
 	if err == nil || !strings.Contains(err.Error(), "unsupported cipher suite 0x000a (TLS_RSA_WITH_3DES_EDE_CBC_SHA) for TLS 1.2") {
 		t.Fatalf("unsupported suite error=%v", err)
