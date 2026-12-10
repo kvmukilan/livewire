@@ -265,9 +265,13 @@ func compareSession(s *Session, rs, as *replay.Session, registry *replay.Registr
 	s.Status = status(s.Differences)
 }
 
+// status reports Different only when a difference is structural; value drift
+// a lenient comparison tolerates is listed but leaves the session Matched.
 func status(differences []replay.Difference) string {
-	if len(differences) > 0 {
-		return Different
+	for _, d := range differences {
+		if d.Structural {
+			return Different
+		}
 	}
 	return Matched
 }
@@ -322,7 +326,7 @@ func compareMessages(s *Session, adapter replay.Adapter, direction string, expec
 		for _, d := range differences {
 			d.Field = direction + "." + d.Field
 			s.Differences = append(s.Differences, d)
-			structural = true
+			structural = structural || d.Structural
 		}
 		if structural && s.FirstDivergence == nil {
 			s.FirstDivergence = &Divergence{Direction: direction, Message: i + 1, Offset: offset, Expected: excerpt(expected[i].Raw, 0), Actual: excerpt(actual[i].Raw, 0)}

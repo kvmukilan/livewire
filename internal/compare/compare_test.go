@@ -157,3 +157,24 @@ func TestPairingKeepsIdenticalSessionsForTheirOwnRecording(t *testing.T) {
 		t.Fatalf("stable session=%+v", s)
 	}
 }
+
+func TestValueDriftDoesNotMakeASessionDifferent(t *testing.T) {
+	request := "\x00\x01\x00\x00\x00\x06\x01\x03\x00\x00\x00\x01"
+	recorded := exchange("tcp-0", replay.TransportTCP, 502, time.Millisecond, [2]string{request, "\x00\x01\x00\x00\x00\x05\x01\x03\x02\x00\x2a"})
+	actual := exchange("tcp-0", replay.TransportTCP, 502, time.Millisecond, [2]string{request, "\x00\x01\x00\x00\x00\x05\x01\x03\x02\x00\x2b"})
+	report := Traces(trace(recorded), trace(actual), Options{})
+	if report.Verdict != Matched || report.Summary.Matched != 1 {
+		t.Fatalf("report=%+v", report)
+	}
+	s := report.Sessions[0]
+	if s.Adapter == "" || s.Status != Matched || s.FirstDivergence != nil {
+		t.Fatalf("session=%+v divergence=%+v", s, s.FirstDivergence)
+	}
+	if len(s.Differences) != 1 || s.Differences[0].Field != "reply.adu" || s.Differences[0].Structural {
+		t.Fatalf("differences=%+v", s.Differences)
+	}
+	strict := Traces(trace(recorded), trace(actual), Options{Verify: replay.VerifyStrict})
+	if strict.Verdict != Different || strict.Sessions[0].Status != Different || strict.Sessions[0].FirstDivergence == nil {
+		t.Fatalf("strict session=%+v", strict.Sessions[0])
+	}
+}
