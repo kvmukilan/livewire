@@ -2,6 +2,7 @@ package ftpreplay
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -655,4 +656,79 @@ func TestFTPTimeoutAndStrictServerFailure(t *testing.T) {
 			t.Fatalf("result=%+v err=%v", result, err)
 		}
 	})
+}
+
+// replyFloodServer serves one connection with payload, then holds it open
+// until the client hangs up so only a bounded read can end the turn promptly.
+func replyFloodServer(t *testing.T, payload []byte) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		for sent := 0; sent < len(payload); {
+			n, err := conn.Write(payload[sent:min(sent+32<<10, len(payload))])
+			if err != nil {
+				return
+			}
+			sent += n
+		}
+		_, _ = io.Copy(io.Discard, conn)
+	}()
+	return listener.Addr().String()
+}
+
+func TestFTPReplyReadIsBounded(t *testing.T) {
+	ftp := adapters.FTP{}
+	greeting, err := ftp.Decode(replay.ServerToClient, []byte("220 ready\r\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string][]byte{
+		"line without newline": bytes.Repeat([]byte("A"), 2<<20),
+		"multi-line reply":     []byte("220-" + strings.Repeat(" "+strings.Repeat("x", 60<<10)+"\r\n220-", 20)),
+	}
+	for name, payload := range cases {
+		t.Run(name, func(t *testing.T) {
+			address := replyFloodServer(t, payload)
+			start := time.Now()
+			_, err := RunContext(context.Background(), Config{
+				Control: &replay.Session{}, Address: address, Timeout: 10 * time.Second,
+				Script: Script{Turns: []Turn{{Direction: replay.ServerToClient, Message: greeting[0]}}},
+			})
+			if err == nil || !strings.Contains(err.Error(), "exceeds") {
+				t.Fatalf("err=%v", err)
+			}
+			if elapsed := time.Since(start); elapsed > 5*time.Second {
+				t.Fatalf("oversized reply took %v to fail", elapsed)
+			}
+		})
+	}
+}
+
+func TestFTPLongMultiLineReplyDecodes(t *testing.T) {
+	raw := "211-Features:\r\n"
+	for i := 0; i < 98; i++ {
+		raw += fmt.Sprintf(" FEAT%d\r\n", i)
+	}
+	raw += "211 End\r\n"
+	messages, err := (adapters.FTP{}).Decode(replay.ServerToClient, []byte(raw))
+	if err != nil || len(messages) != 1 {
+		t.Fatalf("decode messages=%d err=%v", len(messages), err)
+	}
+	address := replyFloodServer(t, []byte(raw))
+	result, err := RunContext(context.Background(), Config{
+		Control: &replay.Session{}, Address: address, Timeout: 5 * time.Second, Verify: replay.VerifyStrict,
+		Script: Script{Turns: []Turn{{Direction: replay.ServerToClient, Message: messages[0]}}},
+	})
+	if err != nil || result.Replies != 1 || len(result.Differences) != 0 {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
 }
