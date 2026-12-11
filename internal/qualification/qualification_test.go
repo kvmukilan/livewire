@@ -234,6 +234,26 @@ func TestRecorderExitAndOverwriteProtection(t *testing.T) {
 	}
 }
 
+// A command that never starts must not leave an output directory behind, or a
+// corrected retry with the same -output is refused as "already exists".
+func TestRecorderMissingCommandLeavesNoOutput(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "no-such-livewire-command")
+	out := filepath.Join(t.TempDir(), "record")
+	if _, err := Record(context.Background(), RecordOptions{Output: out, Timeout: 5 * time.Second, Argv: []string{missing}}); err == nil {
+		t.Fatal("recording a missing command succeeded")
+	}
+	if _, err := os.Lstat(out); !os.IsNotExist(err) {
+		t.Fatalf("missing command left %s behind: %v", out, err)
+	}
+	soakOut := filepath.Join(t.TempDir(), "soak")
+	if _, err := Soak(context.Background(), SoakOptions{Output: soakOut, Seconds: 1, Timeout: 5 * time.Second, Argv: []string{missing}}); err == nil {
+		t.Fatal("soaking a missing command succeeded")
+	}
+	if _, err := os.Lstat(soakOut); !os.IsNotExist(err) {
+		t.Fatalf("missing command left %s behind: %v", soakOut, err)
+	}
+}
+
 func TestRecorderTimeoutCannotPass(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "timeout")
 	result, err := Record(context.Background(), RecordOptions{Output: out, Timeout: 50 * time.Millisecond, ExpectedExit: 0, Argv: helperArgv(t, "sleep")})

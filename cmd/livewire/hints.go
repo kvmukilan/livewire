@@ -45,8 +45,15 @@ func errorHints(command string, args []string, err error) []string {
 		if errors.Is(err, fs.ErrNotExist) {
 			return missingFileHints(pathErr.Path)
 		}
-		if info, statErr := os.Stat(pathErr.Path); statErr == nil && info.IsDir() {
-			return directoryHints(pathErr.Path)
+		switch flagNamingPath(args, pathErr.Path) {
+		case "state-dir":
+			if errors.Is(err, fs.ErrExist) {
+				return stateDirHints(pathErr.Path)
+			}
+		case "", flagIn:
+			if info, statErr := os.Stat(pathErr.Path); statErr == nil && info.IsDir() {
+				return directoryHints(pathErr.Path)
+			}
 		}
 	}
 	switch {
@@ -165,6 +172,60 @@ func directoryHints(path string) []string {
 		}
 	}
 	return []string{hint + " Give the path of a .pcap or .pcapng file."}
+}
+
+// stateDirHints handles a -state-dir that already exists: durable state is
+// only ever started in a new directory. An existing folder may be an earlier
+// run to resume; anything else is just in the way.
+func stateDirHints(path string) []string {
+	if info, err := os.Lstat(path); err == nil && !info.IsDir() {
+		return []string{fmt.Sprintf("Hint: \"%s\" already exists and is not a folder. Give -state-dir the path of a new directory, one that does not exist yet.", path)}
+	}
+	return []string{
+		fmt.Sprintf("Hint: the state directory \"%s\" already exists. To continue that run, use -resume %s with the same capture and replay options;", path, path),
+		"      to start a new run, give -state-dir a new directory.",
+	}
+}
+
+// flagNamingPath returns the name of the flag whose value in args is path, or
+// "" when path appears as a positional argument or not at all. Boolean flags
+// of the running command take no value, so the argument after one is
+// positional.
+func flagNamingPath(args []string, path string) string {
+	want := filepath.Clean(path)
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if !isFlagArg(arg) {
+			continue
+		}
+		name := strings.TrimLeft(arg, "-")
+		if eq := strings.IndexByte(name, '='); eq >= 0 {
+			if filepath.Clean(name[eq+1:]) == want {
+				return name[:eq]
+			}
+			continue
+		}
+		if isBoolFlag(name) || i+1 >= len(args) {
+			continue
+		}
+		i++
+		if filepath.Clean(args[i]) == want {
+			return name
+		}
+	}
+	return ""
+}
+
+func isBoolFlag(name string) bool {
+	if lastFlagSet == nil {
+		return false
+	}
+	f := lastFlagSet.Lookup(name)
+	if f == nil {
+		return false
+	}
+	b, ok := f.Value.(interface{ IsBoolFlag() bool })
+	return ok && b.IsBoolFlag()
 }
 
 // emptyFileArg returns the first argument that names an existing empty file.

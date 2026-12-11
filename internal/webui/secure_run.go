@@ -133,7 +133,7 @@ func (s *Server) planningKeyLog(name string) ([]byte, error) {
 	if name == "" {
 		return nil, nil
 	}
-	path, err := s.existingArtifactPath(name, ".keylog", ".log", ".txt", ".keys")
+	path, err := s.existingArtifactPath(name, keyLogExtensions...)
 	if err != nil {
 		return nil, err
 	}

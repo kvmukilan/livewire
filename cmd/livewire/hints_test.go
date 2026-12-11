@@ -192,3 +192,30 @@ func TestBinaryMistakesGetANextStep(t *testing.T) {
 		}
 	}
 }
+
+func TestExistingStateDirHintIsNotACaptureHint(t *testing.T) {
+	state := t.TempDir()
+	err := os.Mkdir(state, 0o700)
+	for _, args := range [][]string{
+		{"issue.pcap", "-t", "127.0.0.1", "-state-dir", state},
+		{"issue.pcap", "--state-dir=" + state},
+	} {
+		got := joined(errorHints("live", args, err))
+		if strings.Contains(got, "not a capture file") || !strings.Contains(got, "-resume "+state) || !strings.Contains(got, "new directory") {
+			t.Errorf("%v: existing -state-dir should point at -resume or a new directory:\n%s", args, got)
+		}
+	}
+	file := filepath.Join(t.TempDir(), "run1")
+	if e := os.WriteFile(file, nil, 0o600); e != nil {
+		t.Fatal(e)
+	}
+	fileErr := os.Mkdir(file, 0o700)
+	if got := joined(errorHints("live", []string{"issue.pcap", "-state-dir", file}, fileErr)); strings.Contains(got, "state directory") || strings.Contains(got, "-resume") || !strings.Contains(got, "is not a folder") {
+		t.Errorf("an existing file given as -state-dir got a state-directory hint:\n%s", got)
+	}
+	// The capture itself given as a folder keeps the capture hint.
+	_, err = os.ReadFile(state)
+	if got := joined(errorHints("live", []string{state, "-t", "127.0.0.1"}, err)); !strings.Contains(got, "not a capture file") {
+		t.Errorf("a folder given as the capture lost its hint:\n%s", got)
+	}
+}

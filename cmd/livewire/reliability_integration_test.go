@@ -2,12 +2,15 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -128,5 +131,39 @@ func TestOfflineCompareCommandSharesHTTPPolicy(t *testing.T) {
 		if e := cmdCompare(args); e == nil {
 			t.Fatalf("invalid arguments accepted: %v", args)
 		}
+	}
+}
+
+func TestFailedPreflightRemovesOnlyTheStateDirItCreated(t *testing.T) {
+	dir := t.TempDir()
+	report := filepath.Join(dir, "existing.json")
+	if e := os.WriteFile(report, []byte("{}"), 0o600); e != nil {
+		t.Fatal(e)
+	}
+	state := filepath.Join(dir, "run1")
+	args := []string{filepath.Join("..", "..", "examples", "modbus-session.pcap"), "-t", "127.0.0.1", "-state-dir", state, "-report", report}
+	if e := cmdLive(args); e == nil || !strings.Contains(e.Error(), "already exists") {
+		t.Fatalf("existing report was not refused: %v", e)
+	}
+	if _, e := os.Lstat(state); !errors.Is(e, fs.ErrNotExist) {
+		t.Fatalf("failed preflight left its new state directory behind: %v", e)
+	}
+
+	if e := os.Mkdir(state, 0o700); e != nil {
+		t.Fatal(e)
+	}
+	marker := filepath.Join(state, "keep.txt")
+	if e := os.WriteFile(marker, []byte("x"), 0o600); e != nil {
+		t.Fatal(e)
+	}
+	e := cmdLive(args)
+	if e == nil {
+		t.Fatal("an existing -state-dir was accepted")
+	}
+	if _, statErr := os.Stat(marker); statErr != nil {
+		t.Fatalf("a state directory that existed before the run was removed: %v", statErr)
+	}
+	if got := joined(errorHints("live", args, e)); !strings.Contains(got, "-resume") || strings.Contains(got, "not a capture file") {
+		t.Fatalf("existing -state-dir got the wrong hint:\n%s", got)
 	}
 }
