@@ -63,11 +63,18 @@ func defaultRunDependencies() runDependencies {
 			if err != nil {
 				return engine.Outcome{}, 0, err
 			}
-			out, err := engine.DriveContext(ctx, conv, b, 10000)
+			out, err := engine.DriveContext(ctx, conv, b, maxIdleSteps)
 			return out, conv.LearnedServerISN(), err
 		},
 	}
 }
+
+// maxIdleSteps is how many received frames, timer expiries and pacing wakes
+// the engine tolerates in a row without the conversation advancing before it
+// aborts. Progress resets the count, so a transfer of any length completes no
+// matter how the live device segments it; a peer that keeps sending frames
+// without moving the exchange forward is still stopped.
+const maxIdleSteps = 10000
 
 // Result reports the outcome of a replay.
 type Result struct {

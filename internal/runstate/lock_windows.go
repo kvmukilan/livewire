@@ -11,3 +11,7 @@ func lockFile(f *os.File) error {
 func unlockFile(f *os.File) error {
 	return windows.UnlockFileEx(windows.Handle(f.Fd()), 0, 1, 0, &windows.Overlapped{})
 }
+
+// removeBeforeUnlock reports whether an open, locked state file can be
+// removed, so an unused run can be discarded before its lock is released.
+const removeBeforeUnlock = false

@@ -70,6 +70,10 @@ type Store struct {
 	failure   error
 	resources map[string]Resource
 	artifacts []string
+	// created is the identity of the directory Open made, so a run that fails
+	// before it journals anything can give the name back for the next
+	// attempt. It is nil for resumed state and for anything Open did not make.
+	created os.FileInfo
 }
 
 func Digest(value any) (string, error) {
@@ -95,6 +99,12 @@ func Open(dir string, manifest Manifest, resume, preview bool) (store *Store, re
 			return nil, err
 		}
 	}
+	s := &Store{dir: dir, progress: map[string]Progress{}, resources: map[string]Resource{}}
+	defer func() {
+		if retErr != nil {
+			s.CloseDiscardingUnused()
+		}
+	}()
 	info, err := os.Lstat(dir)
 	if err != nil {
 		return nil, err
@@ -102,12 +112,13 @@ func Open(dir string, manifest Manifest, resume, preview bool) (store *Store, re
 	if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
 		return nil, fmt.Errorf("state path must be a real directory")
 	}
-	s := &Store{dir: dir, progress: map[string]Progress{}, resources: map[string]Resource{}}
-	defer func() {
-		if retErr != nil {
-			s.Close()
-		}
-	}()
+	if !resume {
+		// On Windows the file identity is loaded lazily from the path on the
+		// first comparison; load it now so a later swap of dir is not mistaken
+		// for the directory made above.
+		os.SameFile(info, info)
+		s.created = info
+	}
 	lockPath := filepath.Join(dir, "run.lock")
 	if err := regularOrMissing(lockPath); err != nil {
 		return nil, err
@@ -428,6 +439,110 @@ func (s *Store) Progress() map[string]Progress {
 	}
 	return out
 }
+
+// stateFiles are the only names Open writes into a new state directory.
+var stateFiles = map[string]bool{"journal.jsonl": true, "manifest.json": true, "run.lock": true}
+
+// CloseDiscardingUnused closes the store and, when Open created its directory
+// and no event has been journaled since, removes the directory again. A run
+// that fails before replay starts then leaves nothing that blocks reusing the
+// same -state-dir. Nothing is removed from resumed state, from a path that no
+// longer names the directory Open made, or from a directory holding anything
+// besides the store's own files; those are only closed.
+func (s *Store) CloseDiscardingUnused() error {
+	s.mu.Lock()
+	created := s.created
+	unused := created != nil && s.sequence == 0
+	s.created = nil
+	s.mu.Unlock()
+	if !unused {
+		return s.Close()
+	}
+	root := openCreatedDir(s.dir, created)
+	if root == nil {
+		return s.Close()
+	}
+	var errs []error
+	if removeBeforeUnlock {
+		// Removing while the lock is held keeps a concurrent -resume from
+		// opening the run between the check and the removal.
+		errs = append(errs, removeStateFiles(root)...)
+		errs = append(errs, s.Close())
+	} else {
+		// Windows cannot remove files that are still open, so close first and
+		// check the contents again.
+		errs = append(errs, s.Close())
+		if onlyStateFiles(root) {
+			errs = append(errs, removeStateFiles(root)...)
+		} else {
+			root.Close()
+			return errors.Join(errs...)
+		}
+	}
+	errs = append(errs, root.Close())
+	if err := errors.Join(errs...); err != nil {
+		return err
+	}
+	// os.Remove refuses a directory that still holds anything else, and a
+	// symlink swapped in since the check above is not a directory we made.
+	if info, err := os.Lstat(s.dir); err != nil || !isRealDir(info) || !os.SameFile(info, created) {
+		return nil
+	}
+	if err := os.Remove(s.dir); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// openCreatedDir opens dir for removal only when it is still the real
+// directory Open made and holds nothing but the store's own files. Removal then
+// goes through the returned root, so a component swapped later cannot redirect
+// it elsewhere.
+func openCreatedDir(dir string, created os.FileInfo) *os.Root {
+	if info, err := os.Lstat(dir); err != nil || !isRealDir(info) || !os.SameFile(info, created) {
+		return nil
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil
+	}
+	if info, err := root.Stat("."); err != nil || !os.SameFile(info, created) || !onlyStateFiles(root) {
+		root.Close()
+		return nil
+	}
+	return root
+}
+
+func isRealDir(info os.FileInfo) bool { return info.IsDir() && info.Mode()&os.ModeSymlink == 0 }
+
+func onlyStateFiles(root *os.Root) bool {
+	f, err := root.Open(".")
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	entries, err := f.ReadDir(-1)
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !stateFiles[e.Name()] || !e.Type().IsRegular() {
+			return false
+		}
+	}
+	return true
+}
+
+func removeStateFiles(root *os.Root) []error {
+	var errs []error
+	for name := range stateFiles {
+		if err := root.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	return errs
+}
+
 func (s *Store) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

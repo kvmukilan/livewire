@@ -62,7 +62,7 @@ func (s *Server) handleFTP(w http.ResponseWriter, r *http.Request) {
 	}
 	keylogPath, caPath := "", ""
 	if req.Keylog != "" {
-		keylogPath, err = s.existingArtifactPath(req.Keylog, ".keylog", ".log", ".txt")
+		keylogPath, err = s.existingArtifactPath(req.Keylog, keyLogExtensions...)
 		if err != nil {
 			writeErr(w, 400, err)
 			return

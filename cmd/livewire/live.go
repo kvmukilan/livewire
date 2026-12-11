@@ -193,9 +193,7 @@ func cmdLiveLegacy(args []string) (retErr error) {
 	if err := execution.openState(captureDigest, map[string]any{"legacy": true, "target": target, "interface": iface, "flow": *flowSel, "all": *allFlows, "verify": *verify, "adaptive": *adaptive, "pace": *pace, "rawL4": *rawL4, "seed": *seed, "times": times, "gap": *gap, "concurrency": execution.concurrency, "guardDisabled": *noGuard}, !realLive); err != nil {
 		return err
 	}
-	if execution.journal != nil {
-		defer func() { retErr = errors.Join(retErr, execution.journal.Close()) }()
-	}
+	defer func() { retErr = errors.Join(retErr, execution.closeState(retErr != nil)) }()
 	if execution.resumeDir != "" && !realLive {
 		return nil
 	}
