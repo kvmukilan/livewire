@@ -664,7 +664,12 @@ func (c *Conversation) onTimeout() []Action {
 		if c.serverKnown && c.sender.window == 0 && !c.rawL4 {
 			reason += ": peer receive window stayed closed"
 		}
-		reason += "; the packet engine's retransmission schedule is fixed, so for a slow device use application mode with -response-timeout"
+		switch {
+		case !c.serverKnown:
+			reason += "; the device never answered the connection request (SYN): check that it is reachable and listening on the port"
+		case !c.rawL4:
+			reason += "; the packet engine's retransmission schedule is fixed, so for a slow device use application mode with -response-timeout"
+		}
 		return c.abort(reason)
 	}
 	c.resends++

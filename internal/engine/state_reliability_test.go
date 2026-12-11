@@ -224,6 +224,31 @@ func TestConversationSilentDeviceAbortNamesWindowAndRemedy(t *testing.T) {
 	}
 }
 
+// Retry exhaustion before the device answered the SYN is a reachability
+// problem, not a slow reply, so it must not get the -response-timeout advice.
+// (RawL4 only waits for the SYN-ACK, so this is its only exhaustion path.)
+func TestConversationUnansweredSYNAbortNamesHandshake(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cfg  ConvConfig
+	}{
+		{"normal", ConvConfig{}},
+		{"raw", ConvConfig{RawL4: true}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := reliabilityConversation(t, tc.cfg)
+			r := responderFunc(func([]byte, time.Time) [][]byte { return nil })
+			out, err := Drive(c, backend.NewMock(r, c.link, time.Unix(0, 0)), 10000)
+			if err != nil || !out.Aborted || !strings.Contains(out.Reason, "no progress after") {
+				t.Fatalf("expected retry exhaustion: outcome=%+v error=%v", out, err)
+			}
+			if !strings.Contains(out.Reason, "never answered the connection request (SYN)") || strings.Contains(out.Reason, "-response-timeout") {
+				t.Fatalf("abort reason %q: want the unanswered-SYN cause and no -response-timeout advice", out.Reason)
+			}
+		})
+	}
+}
+
 func TestConversationVerifiesSYNACKPayload(t *testing.T) {
 	frames := [][]byte{
 		frameTS("10.0.0.9", "10.0.0.1", 5000, 8080, 1000, 0, wire.FlagSYN, 1, 0, nil),
