@@ -4,8 +4,8 @@ All notable changes to Livewire are documented here.
 
 ## [1.5.1] - 2026-12-10
 
-Accuracy, trust, usability and live-replay fixes on top of 1.5.0. Not yet
-qualified in the software-lab profile.
+Accuracy, trust, usability and live-replay fixes on top of 1.5.0. Qualified
+in the software-lab profile; see the [release audit](docs/RELEASE_AUDIT.md).
 
 ### Behaviour changes to know about
 

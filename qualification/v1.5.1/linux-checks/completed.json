@@ -1,0 +1,18 @@
+{
+  "sourceDigest": "d8606d23b24bdef2140b8c6db31b6b8c56b984aec8281cd3d60ad8aa12882f7d",
+  "commit": "b2c498bdd9ed5128ee629f37032b6352d832641f",
+  "platform": "linux-amd64",
+  "finished": "2026-12-11T02:04:48.015075Z",
+  "passed": true,
+  "requiredChecks": [
+    "build",
+    "vet",
+    "test",
+    "race",
+    "dashboard",
+    "corpus",
+    "protocol-faults",
+    "recovery-cleanup"
+  ],
+  "failedChecks": []
+}

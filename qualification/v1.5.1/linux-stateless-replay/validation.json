@@ -1,0 +1,7 @@
+{
+  "exitCode": 0,
+  "logSHA256": "2734bcf9dde8b931e0a35851e6f8fcb504d742c1d02a60efced4de3fdbde0e98",
+  "passLine": "--- PASS: TestRecordedStatelessLabTranscript (0.08s)",
+  "scope": "Extracted exact successful Go test line; full log remains private. The named test independently validates the retained transcript.",
+  "test": "TestRecordedStatelessLabTranscript"
+}

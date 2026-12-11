@@ -1,0 +1,16 @@
+{
+  "command": [
+    "go",
+    "run",
+    "./scripts/qualify",
+    "corpus",
+    "-output",
+    "D:\\a\\_temp\\native-checks\\corpus"
+  ],
+  "started": "2026-12-11T02:23:53.448536Z",
+  "finished": "2026-12-11T02:24:08.381202Z",
+  "exitCode": 0,
+  "sourceDigest": "d8606d23b24bdef2140b8c6db31b6b8c56b984aec8281cd3d60ad8aa12882f7d",
+  "sourceDigestAfter": "d8606d23b24bdef2140b8c6db31b6b8c56b984aec8281cd3d60ad8aa12882f7d",
+  "platform": "windows-amd64"
+}

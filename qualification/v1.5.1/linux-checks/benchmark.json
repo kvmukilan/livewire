@@ -1,0 +1,16 @@
+{
+  "command": [
+    "go",
+    "run",
+    "./scripts/qualify",
+    "benchmark",
+    "-output",
+    "/home/runner/work/_temp/native-checks/benchmark"
+  ],
+  "started": "2026-12-11T02:04:43.069693Z",
+  "finished": "2026-12-11T02:04:48.004590Z",
+  "exitCode": 0,
+  "sourceDigest": "d8606d23b24bdef2140b8c6db31b6b8c56b984aec8281cd3d60ad8aa12882f7d",
+  "sourceDigestAfter": "d8606d23b24bdef2140b8c6db31b6b8c56b984aec8281cd3d60ad8aa12882f7d",
+  "platform": "linux-amd64"
+}

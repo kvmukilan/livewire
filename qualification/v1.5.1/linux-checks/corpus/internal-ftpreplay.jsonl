@@ -1,0 +1,20 @@
+{"Time":"2026-12-11T02:04:27.490468498Z","Action":"start","Package":"github.com/kvmukilan/livewire/internal/ftpreplay"}
+{"Time":"2026-12-11T02:04:27.494942356Z","Action":"run","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestFTPCancellationReleasesBlockedControlRead"}
+{"Time":"2026-12-11T02:04:27.494965458Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestFTPCancellationReleasesBlockedControlRead","Output":"=== RUN   TestFTPCancellationReleasesBlockedControlRead\n"}
+{"Time":"2026-12-11T02:04:27.495722654Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestFTPCancellationReleasesBlockedControlRead","Output":"--- PASS: TestFTPCancellationReleasesBlockedControlRead (0.00s)\n"}
+{"Time":"2026-12-11T02:04:27.495730267Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestFTPCancellationReleasesBlockedControlRead","Elapsed":0}
+{"Time":"2026-12-11T02:04:27.495871077Z","Action":"run","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestFTPDataReadCancellationAndDeadline"}
+{"Time":"2026-12-11T02:04:27.495924638Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestFTPDataReadCancellationAndDeadline","Output":"=== RUN   TestFTPDataReadCancellationAndDeadline\n"}
+{"Time":"2026-12-11T02:04:27.546239734Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestFTPDataReadCancellationAndDeadline","Output":"--- PASS: TestFTPDataReadCancellationAndDeadline (0.05s)\n"}
+{"Time":"2026-12-11T02:04:27.546285196Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestFTPDataReadCancellationAndDeadline","Elapsed":0.05}
+{"Time":"2026-12-11T02:04:27.546305091Z","Action":"run","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestPassiveFTPReplayCoordinatesDataAndCredentials"}
+{"Time":"2026-12-11T02:04:27.54631187Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestPassiveFTPReplayCoordinatesDataAndCredentials","Output":"=== RUN   TestPassiveFTPReplayCoordinatesDataAndCredentials\n"}
+{"Time":"2026-12-11T02:04:27.547317116Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestPassiveFTPReplayCoordinatesDataAndCredentials","Output":"--- PASS: TestPassiveFTPReplayCoordinatesDataAndCredentials (0.00s)\n"}
+{"Time":"2026-12-11T02:04:27.547340997Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestPassiveFTPReplayCoordinatesDataAndCredentials","Elapsed":0}
+{"Time":"2026-12-11T02:04:27.547345909Z","Action":"run","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestProtectedPassiveDataConnection"}
+{"Time":"2026-12-11T02:04:27.547348916Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestProtectedPassiveDataConnection","Output":"=== RUN   TestProtectedPassiveDataConnection\n"}
+{"Time":"2026-12-11T02:04:27.553782033Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestProtectedPassiveDataConnection","Output":"--- PASS: TestProtectedPassiveDataConnection (0.01s)\n"}
+{"Time":"2026-12-11T02:04:27.553797273Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Test":"TestProtectedPassiveDataConnection","Elapsed":0.01}
+{"Time":"2026-12-11T02:04:27.553803882Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Output":"PASS\n"}
+{"Time":"2026-12-11T02:04:27.554447049Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Output":"ok  \tgithub.com/kvmukilan/livewire/internal/ftpreplay\t0.064s\n"}
+{"Time":"2026-12-11T02:04:27.554489361Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/ftpreplay","Elapsed":0.064}

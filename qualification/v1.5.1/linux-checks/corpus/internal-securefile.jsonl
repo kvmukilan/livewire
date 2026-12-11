@@ -1,0 +1,8 @@
+{"Time":"2026-12-11T02:04:29.451273826Z","Action":"start","Package":"github.com/kvmukilan/livewire/internal/securefile"}
+{"Time":"2026-12-11T02:04:29.45327363Z","Action":"run","Package":"github.com/kvmukilan/livewire/internal/securefile","Test":"TestWriteFileAtomicNeverReplacesExistingTarget"}
+{"Time":"2026-12-11T02:04:29.453312332Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/securefile","Test":"TestWriteFileAtomicNeverReplacesExistingTarget","Output":"=== RUN   TestWriteFileAtomicNeverReplacesExistingTarget\n"}
+{"Time":"2026-12-11T02:04:29.453537456Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/securefile","Test":"TestWriteFileAtomicNeverReplacesExistingTarget","Output":"--- PASS: TestWriteFileAtomicNeverReplacesExistingTarget (0.00s)\n"}
+{"Time":"2026-12-11T02:04:29.453546673Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/securefile","Test":"TestWriteFileAtomicNeverReplacesExistingTarget","Elapsed":0}
+{"Time":"2026-12-11T02:04:29.453555196Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/securefile","Output":"PASS\n"}
+{"Time":"2026-12-11T02:04:29.453844055Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/securefile","Output":"ok  \tgithub.com/kvmukilan/livewire/internal/securefile\t0.002s\n"}
+{"Time":"2026-12-11T02:04:29.45387862Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/securefile","Elapsed":0.003}

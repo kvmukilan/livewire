@@ -1,0 +1,20 @@
+{
+  "sourceDigest": "d8606d23b24bdef2140b8c6db31b6b8c56b984aec8281cd3d60ad8aa12882f7d",
+  "commit": "b2c498bdd9ed5128ee629f37032b6352d832641f",
+  "platform": "linux-amd64",
+  "started": "2026-12-11T01:58:31.282232Z",
+  "goEnvironment": {
+    "GOAMD64": "v1",
+    "GOARCH": "amd64",
+    "GOEXPERIMENT": "",
+    "GOFLAGS": "",
+    "GOOS": "linux"
+  },
+  "goVersion": "go version go1.26.12 linux/amd64",
+  "runner": {
+    "hosted": true,
+    "image": "ubuntu26",
+    "run": "48694292254",
+    "attempt": "1"
+  }
+}

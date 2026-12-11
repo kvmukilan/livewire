@@ -1,0 +1,8 @@
+{"Time":"2026-12-11T02:04:27.793123709Z","Action":"start","Package":"github.com/kvmukilan/livewire/internal/sshreplay"}
+{"Time":"2026-12-11T02:04:27.79599626Z","Action":"run","Package":"github.com/kvmukilan/livewire/internal/sshreplay","Test":"TestSSHBoundsChannelOpenAfterSuccessfulHandshake"}
+{"Time":"2026-12-11T02:04:27.79604572Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/sshreplay","Test":"TestSSHBoundsChannelOpenAfterSuccessfulHandshake","Output":"=== RUN   TestSSHBoundsChannelOpenAfterSuccessfulHandshake\n"}
+{"Time":"2026-12-11T02:04:28.800626777Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/sshreplay","Test":"TestSSHBoundsChannelOpenAfterSuccessfulHandshake","Output":"--- PASS: TestSSHBoundsChannelOpenAfterSuccessfulHandshake (1.00s)\n"}
+{"Time":"2026-12-11T02:04:28.800662579Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/sshreplay","Test":"TestSSHBoundsChannelOpenAfterSuccessfulHandshake","Elapsed":1}
+{"Time":"2026-12-11T02:04:28.800675537Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/sshreplay","Output":"PASS\n"}
+{"Time":"2026-12-11T02:04:28.80120592Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/sshreplay","Output":"ok  \tgithub.com/kvmukilan/livewire/internal/sshreplay\t1.008s\n"}
+{"Time":"2026-12-11T02:04:28.801238762Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/sshreplay","Elapsed":1.008}

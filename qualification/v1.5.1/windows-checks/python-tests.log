@@ -1,0 +1,9 @@
+==> python-tests
+Python interpreter: C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe (3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)])
+$ C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe -m unittest discover -s scripts -p test_*.py
+.....................sss................
+----------------------------------------------------------------------
+Ran 40 tests in 0.545s
+
+OK (skipped=3)
+==> python-tests ok (1.332s)

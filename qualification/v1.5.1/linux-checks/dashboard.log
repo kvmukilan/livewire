@@ -1,0 +1,25 @@
+==> dashboard
+$ node --test scripts/dashboard.test.cjs
+✔ changing capture invalidates an old preview and disables Start (9.126517ms)
+✔ a late inspection response cannot restore stale state (2.187391ms)
+✔ failed reinspection clears the previous successful preview (1.209538ms)
+✔ two rapid Start actions submit only one run (3.310931ms)
+✔ zero gap is sent as zero; session selection cannot silently become all (1.516043ms)
+✔ verified handshake-only results show amber application-incomplete details (2.406469ms)
+✔ certificate failures and failed earlier attempts remain failed (2.607485ms)
+✔ missing reports, cancellation and partial attempts cannot become handshake-only completion (3.078922ms)
+✔ Esc only stops a run in progress; Ctrl+Enter and Cmd+Enter start (1.981264ms)
+✔ an unreachable server says what to do instead of "Failed to fetch" (2.586924ms)
+✔ a lost status connection is reported, retried, and cleared on recovery (1.328717ms)
+✔ validation messages name the field as it is labelled (1.315808ms)
+✔ a capture dropped during a run, or with the wrong extension, is explained (1.034135ms)
+✔ stop and support-bundle failures reach the error line, not only the status pill (1.043947ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 417.050087
+==> dashboard ok (3.09s)

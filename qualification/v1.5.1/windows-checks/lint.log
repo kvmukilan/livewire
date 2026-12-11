@@ -1,0 +1,396 @@
+==> lint
+$ go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 ./...
+go: downloading golang.org/x/vuln v1.7.0
+go: downloading golang.org/x/telemetry v0.0.0-20260811182544-a038080d80e5
+go: downloading golang.org/x/mod v0.39.0
+go: downloading golang.org/x/tools v0.49.0
+go: downloading golang.org/x/sync v0.22.0
+go: downloading golang.org/x/sys v0.47.0
+=== Symbol Results ===
+
+No vulnerabilities found.
+
+Your code is affected by 0 vulnerabilities.
+This scan also found 0 vulnerabilities in packages you import and 1
+vulnerability in modules you require, but your code doesn't appear to call these
+vulnerabilities.
+Use '-show verbose' for more details.
+$ go run honnef.co/go/tools/cmd/staticcheck@2026.2.1 ./...
+go: downloading honnef.co/go/tools v0.8.1
+go: downloading golang.org/x/tools v0.44.1-0.20260420230617-19499e7caabc
+go: downloading golang.org/x/exp/typeparams v0.0.0-20231108232855-2478ac86f678
+go: downloading github.com/BurntSushi/toml v1.4.1-0.20240526193622-a339e1f7089c
+go: downloading golang.org/x/sync v0.20.0
+go: downloading golang.org/x/mod v0.35.0
+go: downloading golang.org/x/exp v0.0.0-20231110203233-9a3e6036ecaa
+$ go run github.com/securego/gosec/v2/cmd/gosec@v2.28.0 -severity high -confidence high -exclude-generated ./...
+go: downloading github.com/securego/gosec/v2 v2.28.0
+go: downloading golang.org/x/tools v0.48.0
+go: downloading github.com/anthropics/anthropic-sdk-go v1.57.0
+go: downloading github.com/openai/openai-go/v3 v3.42.0
+go: downloading google.golang.org/genai v1.63.0
+go: downloading github.com/ccojocar/zxcvbn-go v1.0.4
+go: downloading github.com/tidwall/sjson v1.2.5
+go: downloading github.com/google/uuid v1.6.0
+go: downloading github.com/gookit/color v1.6.1
+go: downloading go.yaml.in/yaml/v3 v3.0.4
+go: downloading github.com/invopop/jsonschema v0.14.0
+go: downloading github.com/pb33f/ordered-map/v2 v2.3.1
+go: downloading github.com/standard-webhooks/standard-webhooks/libraries v0.0.1
+go: downloading github.com/tidwall/gjson v1.19.0
+go: downloading golang.org/x/mod v0.38.0
+go: downloading github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e
+go: downloading github.com/bahlo/generic-list-go v0.2.0
+go: downloading github.com/buger/jsonparser v1.2.0
+go: downloading go.yaml.in/yaml/v4 v4.0.0-rc.6
+go: downloading cloud.google.com/go/auth v0.21.0
+go: downloading cloud.google.com/go v0.123.0
+go: downloading github.com/google/go-cmp v0.7.0
+go: downloading github.com/gorilla/websocket v1.5.3
+go: downloading github.com/tidwall/match v1.2.0
+go: downloading github.com/tidwall/pretty v1.2.1
+go: downloading github.com/googleapis/gax-go/v2 v2.23.0
+go: downloading cloud.google.com/go/compute/metadata v0.9.0
+go: downloading go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.69.0
+go: downloading go.opentelemetry.io/otel v1.44.0
+go: downloading go.opentelemetry.io/otel/trace v1.44.0
+go: downloading golang.org/x/net v0.57.0
+go: downloading google.golang.org/api v0.288.0
+go: downloading github.com/google/s2a-go v0.1.9
+go: downloading google.golang.org/grpc v1.82.0
+go: downloading github.com/googleapis/enterprise-certificate-proxy v0.3.18
+go: downloading go.opentelemetry.io/otel/metric v1.44.0
+go: downloading google.golang.org/protobuf v1.36.11
+go: downloading github.com/felixge/httpsnoop v1.1.0
+go: downloading google.golang.org/genproto/googleapis/rpc v0.0.0-20260706201446-f0a921348800
+go: downloading github.com/go-logr/logr v1.4.3
+go: downloading golang.org/x/text v0.40.0
+go: downloading github.com/cespare/xxhash/v2 v2.3.0
+go: downloading go.opentelemetry.io/auto/sdk v1.2.1
+go: downloading github.com/go-logr/stdr v1.2.2
+go: downloading golang.org/x/crypto v0.54.0
+[gosec] 2026/12/11 02:05:44 Including rules: default
+[gosec] 2026/12/11 02:05:44 Excluding rules: default
+[gosec] 2026/12/11 02:05:44 Including analyzers: default
+[gosec] 2026/12/11 02:05:44 Excluding analyzers: default
+[gosec] 2026/12/11 02:05:50 Import directory: D:\a\livewire\livewire\src\internal\recording
+[gosec] 2026/12/11 02:05:50 Import directory: D:\a\livewire\livewire\src\internal\dissect
+[gosec] 2026/12/11 02:05:50 Import directory: D:\a\livewire\livewire\src\internal\tui
+[gosec] 2026/12/11 02:05:50 Import directory: D:\a\livewire\livewire\src\internal\runstate
+[gosec] 2026/12/11 02:05:51 Checking package: tui
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\tui\dashboard.go
+[gosec] 2026/12/11 02:05:51 Import directory: D:\a\livewire\livewire\src\internal\flow
+[gosec] 2026/12/11 02:05:51 Checking package: dissect
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\dissect\crypto_guard.go
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\dissect\dnp3.go
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\dissect\dnp3_assembly.go
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\dissect\dnp3_objects.go
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\dissect\iec104.go
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\dissect\modbus.go
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\dissect\tls.go
+[gosec] 2026/12/11 02:05:51 Import directory: D:\a\livewire\livewire\src\internal\ftpreplay
+[gosec] 2026/12/11 02:05:51 Checking package: runstate
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\runstate\lock_windows.go
+[gosec] 2026/12/11 02:05:51 Checking file: D:\a\livewire\livewire\src\internal\runstate\store.go
+[gosec] 2026/12/11 02:05:52 Import directory: D:\a\livewire\livewire\src\internal\replayintent
+[gosec] 2026/12/11 02:05:52 Checking package: recording
+[gosec] 2026/12/11 02:05:52 Checking file: D:\a\livewire\livewire\src\internal\recording\private_windows.go
+[gosec] 2026/12/11 02:05:52 Checking file: D:\a\livewire\livewire\src\internal\recording\process.go
+[gosec] 2026/12/11 02:05:52 Checking file: D:\a\livewire\livewire\src\internal\recording\process_windows.go
+[gosec] 2026/12/11 02:05:52 Checking file: D:\a\livewire\livewire\src\internal\recording\secrets.go
+[gosec] 2026/12/11 02:05:52 Import directory: D:\a\livewire\livewire\src\internal\replaylab
+[gosec] 2026/12/11 02:05:52 Checking package: flow
+[gosec] 2026/12/11 02:05:52 Checking file: D:\a\livewire\livewire\src\internal\flow\key.go
+[gosec] 2026/12/11 02:05:52 Import directory: D:\a\livewire\livewire\src\internal\secureexec
+[gosec] 2026/12/11 02:05:53 Checking package: ftpreplay
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\ftpreplay\cancel.go
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\ftpreplay\group.go
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\ftpreplay\plaintext.go
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\ftpreplay\runner.go
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\ftpreplay\script.go
+[gosec] 2026/12/11 02:05:53 Checking package: replayintent
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\replayintent\ftp.go
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\replayintent\inspect.go
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\replayintent\lab.go
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\replayintent\route.go
+[gosec] 2026/12/11 02:05:53 Import directory: D:\a\livewire\livewire\src\internal\supportbundle
+[gosec] 2026/12/11 02:05:53 Import directory: D:\a\livewire\livewire\src\internal\units
+[gosec] 2026/12/11 02:05:53 Checking package: units
+[gosec] 2026/12/11 02:05:53 Checking file: D:\a\livewire\livewire\src\internal\units\seq.go
+[gosec] 2026/12/11 02:05:53 Import directory: D:\a\livewire\livewire\src\internal\replay
+[gosec] 2026/12/11 02:05:54 Checking package: replaylab
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\capture.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\case.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\cases_dnp3.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\cases_ftp.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\cases_iec104.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\cases_mqtt.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\cases_ssh.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\cases_stream.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\cases_tls_handshake.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\embedded_keys.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\run.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\replaylab\stream.go
+[gosec] 2026/12/11 02:05:54 Import directory: D:\a\livewire\livewire\src\internal\stateless
+[gosec] 2026/12/11 02:05:54 Checking package: secureexec
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\secureexec\execute.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\secureexec\handshake.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\secureexec\key_source.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\secureexec\outcome.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\secureexec\sessions.go
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\secureexec\tls_script.go
+[gosec] 2026/12/11 02:05:54 Import directory: D:\a\livewire\livewire\src\internal\tlsreplay
+[gosec] 2026/12/11 02:05:54 Checking package: supportbundle
+[gosec] 2026/12/11 02:05:54 Checking file: D:\a\livewire\livewire\src\internal\supportbundle\bundle.go
+[gosec] 2026/12/11 02:05:54 Import directory: D:\a\livewire\livewire\src\scripts\replaylab
+[gosec] 2026/12/11 02:05:55 Checking package: stateless
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\stateless\rate.go
+[gosec] 2026/12/11 02:05:55 Import directory: D:\a\livewire\livewire\src\test\echoserver
+[gosec] 2026/12/11 02:05:55 Checking package: replay
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\adapter.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\blockers.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\correlation.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\datagram.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\evidence.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\execution.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\fingerprint.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\maintenance.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\model.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\plan.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\reader.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\recovery_probe.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\response_error.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\runtime.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\scenario.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\status.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\tcp_semantic.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\tcp_stream.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\timing.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\trace.go
+[gosec] 2026/12/11 02:05:55 Checking file: D:\a\livewire\livewire\src\internal\replay\transport.go
+[gosec] 2026/12/11 02:05:55 Import directory: D:\a\livewire\livewire\src\internal\iterate
+[gosec] 2026/12/11 02:05:56 Checking package: tlsreplay
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\tlsreplay\client_hello.go
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\tlsreplay\decrypt.go
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\tlsreplay\handshake.go
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\tlsreplay\kdf.go
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\tlsreplay\keylog.go
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\tlsreplay\records.go
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\tlsreplay\reset_windows.go
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\tlsreplay\reterminate.go
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\tlsreplay\script.go
+[gosec] 2026/12/11 02:05:56 Import directory: D:\a\livewire\livewire\src\internal\orchestration
+[gosec] 2026/12/11 02:05:56 Checking package: main
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\test\echoserver\main.go
+[gosec] 2026/12/11 02:05:56 Import directory: D:\a\livewire\livewire\src\internal\pcapio
+[gosec] 2026/12/11 02:05:56 Checking package: main
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\scripts\replaylab\main.go
+[gosec] 2026/12/11 02:05:56 Import directory: D:\a\livewire\livewire\src\internal\runvars
+[gosec] 2026/12/11 02:05:56 Checking package: iterate
+[gosec] 2026/12/11 02:05:56 Checking file: D:\a\livewire\livewire\src\internal\iterate\iterate.go
+[gosec] 2026/12/11 02:05:56 Import directory: D:\a\livewire\livewire\src\scripts\task
+[gosec] 2026/12/11 02:05:57 Checking package: runvars
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\runvars\redactor.go
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\runvars\runvars.go
+[gosec] 2026/12/11 02:05:57 Import directory: D:\a\livewire\livewire\src\internal\compare
+[gosec] 2026/12/11 02:05:57 Checking package: orchestration
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\orchestration\orchestration.go
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\orchestration\workers.go
+[gosec] 2026/12/11 02:05:57 Import directory: D:\a\livewire\livewire\src\internal\qualification
+[gosec] 2026/12/11 02:05:57 Checking package: pcapio
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\pcapio\limits.go
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\pcapio\pcap.go
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\pcapio\pcapio.go
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\pcapio\pcapng.go
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\pcapio\pcapng_writer.go
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\internal\pcapio\secrets.go
+[gosec] 2026/12/11 02:05:57 Import directory: D:\a\livewire\livewire\src\internal\wire
+[gosec] 2026/12/11 02:05:57 Checking package: main
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\scripts\task\compare.go
+[gosec] 2026/12/11 02:05:57 Checking file: D:\a\livewire\livewire\src\scripts\task\main.go
+[gosec] 2026/12/11 02:05:57 Import directory: D:\a\livewire\livewire\src\cmd\livewire
+[gosec] 2026/12/11 02:05:58 Checking package: wire
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\wire\checksum.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\wire\edit.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\wire\frag.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\wire\fragment_edit.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\wire\optedit.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\wire\options.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\wire\reseg.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\wire\vlan.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\wire\wire.go
+[gosec] 2026/12/11 02:05:58 Import directory: D:\a\livewire\livewire\src\internal\buildinfo
+[gosec] 2026/12/11 02:05:58 Checking package: buildinfo
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\buildinfo\buildinfo.go
+[gosec] 2026/12/11 02:05:58 Import directory: D:\a\livewire\livewire\src\internal\edit
+[gosec] 2026/12/11 02:05:58 Checking package: qualification
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\lab.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\lab_application.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\lab_continuity.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\lab_contract.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\lab_stateless.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\lab_stateless_protocols.go
+[gosec] 2026/12/11 02:05:58 Checking package: compare
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\compare\compare.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\lab_tls_handshake.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\lab_transcript.go
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\qualification.go
+[gosec] 2026/12/11 02:05:58 Import directory: D:\a\livewire\livewire\src\internal\engine
+[gosec] 2026/12/11 02:05:58 Checking file: D:\a\livewire\livewire\src\internal\qualification\rss_windows.go
+[gosec] 2026/12/11 02:05:59 Import directory: D:\a\livewire\livewire\src\internal\hoststack
+[gosec] 2026/12/11 02:05:59 Checking package: edit
+[gosec] 2026/12/11 02:05:59 Checking file: D:\a\livewire\livewire\src\internal\edit\pipeline.go
+[gosec] 2026/12/11 02:05:59 Import directory: D:\a\livewire\livewire\src\internal\livereplay
+[gosec] 2026/12/11 02:06:00 Checking package: hoststack
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\hoststack\reconcile_other.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\hoststack\rst_windows.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\hoststack\suppressor.go
+[gosec] 2026/12/11 02:06:00 Import directory: D:\a\livewire\livewire\src\internal\sshreplay
+[gosec] 2026/12/11 02:06:00 Checking package: livereplay
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\livereplay\livereplay.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\livereplay\trace.go
+[gosec] 2026/12/11 02:06:00 Import directory: D:\a\livewire\livewire\src\scripts
+[gosec] 2026/12/11 02:06:00 Import directory: D:\a\livewire\livewire\src\internal\adapters
+[gosec] 2026/12/11 02:06:00 Checking package: main
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\analyze.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\artifacts.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\bundle.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\capio.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\capture.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\capture_tls.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\check.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\command_signals.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\compare.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\convert.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\coverage.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\devs_windows.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\doctor.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\doctor_windows.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\execution_flags.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\fault_expectation.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\fidelity.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\flags.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\ftp_cmd.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\help.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\hints.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\ifaces.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\info.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\lab.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\launch_windows.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\live.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\live_real.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\main.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\plan_run.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\preflight.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\protocol_orchestrator.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\recovery.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\replay.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\report.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\reproduce.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\resume_identity.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\retermination_report.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\rewrite.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\rstdrop.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\ssh_cmd.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\tls_cmd.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\unified_help.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\validation.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\variables.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\verdict.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\cmd\livewire\web.go
+[gosec] 2026/12/11 02:06:00 Checking package: engine
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\conversation.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\driver.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\dryrun.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\flow.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\peer.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\receive.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\respverify.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\sender.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\session.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\synth.go
+[gosec] 2026/12/11 02:06:00 Checking file: D:\a\livewire\livewire\src\internal\engine\verify.go
+[gosec] 2026/12/11 02:06:00 Import directory: D:\a\livewire\livewire\src\internal\backend
+[gosec] 2026/12/11 02:06:00 Import directory: D:\a\livewire\livewire\src\internal\ipreasm
+[gosec] 2026/12/11 02:06:01 Checking package: ipreasm
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\ipreasm\ipreasm.go
+[gosec] 2026/12/11 02:06:01 Import directory: D:\a\livewire\livewire\src\internal\lab
+[gosec] 2026/12/11 02:06:01 Checking package: sshreplay
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\sshreplay\reterminate.go
+[gosec] 2026/12/11 02:06:01 Import directory: D:\a\livewire\livewire\src\internal\planexec
+[gosec] 2026/12/11 02:06:01 Checking package: backend
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\backend\arp_windows.go
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\backend\backend.go
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\backend\mac_rewrite.go
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\backend\mock.go
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\backend\ndp.go
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\backend\npcap_windows.go
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\backend\open.go
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\backend\open_windows.go
+[gosec] 2026/12/11 02:06:01 Checking file: D:\a\livewire\livewire\src\internal\backend\tuple_rewrite.go
+[gosec] 2026/12/11 02:06:01 Import directory: D:\a\livewire\livewire\src\internal\securefile
+[gosec] 2026/12/11 02:06:02 Checking package: adapters
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\crypto.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\dnp3_messages.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\dnp3_state.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\dns.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\ftp.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\helpers.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\http.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\http_policy.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\iec104.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\incremental.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\industrial.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\live_events.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\mqtt.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\mqtt5.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\mqtt_maintenance.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\mqtt_state.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\recovery.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\registry.go
+[gosec] 2026/12/11 02:06:02 Checking file: D:\a\livewire\livewire\src\internal\adapters\rules.go
+[gosec] 2026/12/11 02:06:02 Import directory: D:\a\livewire\livewire\src\internal\webui
+[gosec] 2026/12/11 02:06:03 Checking package: lab
+[gosec] 2026/12/11 02:06:03 Checking file: D:\a\livewire\livewire\src\internal\lab\plan.go
+[gosec] 2026/12/11 02:06:03 Checking file: D:\a\livewire\livewire\src\internal\lab\runner.go
+[gosec] 2026/12/11 02:06:03 Checking file: D:\a\livewire\livewire\src\internal\lab\scenario.go
+[gosec] 2026/12/11 02:06:03 Checking file: D:\a\livewire\livewire\src\internal\lab\schedule.go
+[gosec] 2026/12/11 02:06:03 Checking file: D:\a\livewire\livewire\src\internal\lab\simulator.go
+[gosec] 2026/12/11 02:06:03 Checking file: D:\a\livewire\livewire\src\internal\lab\topology.go
+[gosec] 2026/12/11 02:06:03 Checking package: securefile
+[gosec] 2026/12/11 02:06:03 Checking file: D:\a\livewire\livewire\src\internal\securefile\atomic.go
+[gosec] 2026/12/11 02:06:03 Import directory: D:\a\livewire\livewire\src\scripts\qualify
+[gosec] 2026/12/11 02:06:03 Import directory: D:\a\livewire\livewire\src\internal\evidence
+[gosec] 2026/12/11 02:06:03 Checking package: planexec
+[gosec] 2026/12/11 02:06:03 Checking file: D:\a\livewire\livewire\src\internal\planexec\planexec.go
+[gosec] 2026/12/11 02:06:03 Checking file: D:\a\livewire\livewire\src\internal\planexec\wire.go
+[gosec] 2026/12/11 02:06:04 Checking package: evidence
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\evidence\stream.go
+[gosec] 2026/12/11 02:06:04 Checking package: main
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\scripts\qualify\main.go
+[gosec] 2026/12/11 02:06:04 Checking package: webui
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\embed.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\flows.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\ftp.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\ifaces_windows.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\jobs.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\platform.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\rstrule.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\run_evidence.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\runs.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\secure_run.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\ssh_on.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\tlscert.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\upload.go
+[gosec] 2026/12/11 02:06:04 Checking file: D:\a\livewire\livewire\src\internal\webui\webui.go
+Results:
+
+
+[1;36mSummary:[0m
+  Gosec  : dev
+  Files  : 229
+  Lines  : 43837
+  Nosec  : 17
+  Issues : [1;32m0[0m
+
+==> lint ok (2m11.149s)

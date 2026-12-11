@@ -1,0 +1,45 @@
+==> shuffle
+$ go test -shuffle=on -count=3 ./...
+ok  	github.com/kvmukilan/livewire/cmd/livewire	29.169s
+ok  	github.com/kvmukilan/livewire/internal/adapters	1.125s
+ok  	github.com/kvmukilan/livewire/internal/backend	0.071s
+?   	github.com/kvmukilan/livewire/internal/buildinfo	[no test files]
+ok  	github.com/kvmukilan/livewire/internal/compare	0.059s
+ok  	github.com/kvmukilan/livewire/internal/dissect	0.065s
+ok  	github.com/kvmukilan/livewire/internal/edit	0.045s
+ok  	github.com/kvmukilan/livewire/internal/engine	0.102s
+ok  	github.com/kvmukilan/livewire/internal/evidence	0.116s
+?   	github.com/kvmukilan/livewire/internal/flow	[no test files]
+ok  	github.com/kvmukilan/livewire/internal/ftpreplay	0.445s
+ok  	github.com/kvmukilan/livewire/internal/hoststack	0.052s
+ok  	github.com/kvmukilan/livewire/internal/ipreasm	0.058s
+ok  	github.com/kvmukilan/livewire/internal/iterate	0.280s
+ok  	github.com/kvmukilan/livewire/internal/lab	2.941s
+ok  	github.com/kvmukilan/livewire/internal/livereplay	0.031s
+ok  	github.com/kvmukilan/livewire/internal/orchestration	0.170s
+ok  	github.com/kvmukilan/livewire/internal/pcapio	0.055s
+ok  	github.com/kvmukilan/livewire/internal/planexec	2.447s
+ok  	github.com/kvmukilan/livewire/internal/qualification	265.822s
+ok  	github.com/kvmukilan/livewire/internal/recording	1.008s
+ok  	github.com/kvmukilan/livewire/internal/replay	20.999s
+ok  	github.com/kvmukilan/livewire/internal/replayintent	0.038s
+ok  	github.com/kvmukilan/livewire/internal/replaylab	27.963s
+ok  	github.com/kvmukilan/livewire/internal/runstate	3.295s
+ok  	github.com/kvmukilan/livewire/internal/runvars	0.054s
+ok  	github.com/kvmukilan/livewire/internal/secureexec	0.168s
+ok  	github.com/kvmukilan/livewire/internal/securefile	0.208s
+ok  	github.com/kvmukilan/livewire/internal/sshreplay	3.318s
+ok  	github.com/kvmukilan/livewire/internal/stateless	0.029s
+ok  	github.com/kvmukilan/livewire/internal/supportbundle	0.284s
+ok  	github.com/kvmukilan/livewire/internal/tlsreplay	12.990s
+ok  	github.com/kvmukilan/livewire/internal/tui	0.026s
+ok  	github.com/kvmukilan/livewire/internal/units	0.029s
+ok  	github.com/kvmukilan/livewire/internal/webui	1.333s
+ok  	github.com/kvmukilan/livewire/internal/wire	0.032s
+?   	github.com/kvmukilan/livewire/scripts/qualify	[no test files]
+?   	github.com/kvmukilan/livewire/scripts/replaylab	[no test files]
+?   	github.com/kvmukilan/livewire/scripts/task	[no test files]
+?   	github.com/kvmukilan/livewire/test/echoserver	[no test files]
+$ go test -shuffle=on -count=20 ./internal/webui
+ok  	github.com/kvmukilan/livewire/internal/webui	7.125s
+==> shuffle ok (4m38.585s)

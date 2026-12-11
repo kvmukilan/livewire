@@ -1,0 +1,21 @@
+{
+  "case": "513MiB-limit",
+  "decodedBytes": 537919488,
+  "error": "pcapio: capture limit exceeded: decoded packet data exceeds 536870912 bytes",
+  "expectedLimit": true,
+  "go": "go1.26.12",
+  "hostOS": "windows/amd64",
+  "loadSeconds": 0.5681458,
+  "logicalCPUs": 4,
+  "memoryMethod": "Go heap sampled every 10ms; runtime reservation is not process RSS",
+  "observedPeakRSSBytes": 614645760,
+  "passed": true,
+  "planSeconds": 0,
+  "platform": "windows/amd64",
+  "processor": "amd64",
+  "records": 525312,
+  "rssMethod": "Observed OS process high-water mark at 10ms intervals; excludes fixture file cache",
+  "runtimeReservedBytes": 614560768,
+  "sampledPeakHeapBytes": 581553744,
+  "sourceDigest": "d8606d23b24bdef2140b8c6db31b6b8c56b984aec8281cd3d60ad8aa12882f7d"
+}

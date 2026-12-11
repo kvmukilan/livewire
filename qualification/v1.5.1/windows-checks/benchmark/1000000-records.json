@@ -1,0 +1,1 @@
+{"decodedBytes":60000000,"error":"","expectedLimit":false,"go":"go1.26.12","loadSeconds":0.2359566,"memoryMethod":"Go heap sampled every 10ms; runtime reservation is not process RSS","passed":true,"planSeconds":0.8337964,"platform":"windows/amd64","records":1000000,"runtimeReservedBytes":1094811648,"sampledPeakHeapBytes":806138240}

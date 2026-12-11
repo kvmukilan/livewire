@@ -1,0 +1,14 @@
+{
+  "command": [
+    "go",
+    "run",
+    "./scripts/task",
+    "race"
+  ],
+  "started": "2026-12-11T02:06:05.166250Z",
+  "finished": "2026-12-11T02:09:00.957566Z",
+  "exitCode": 0,
+  "sourceDigest": "d8606d23b24bdef2140b8c6db31b6b8c56b984aec8281cd3d60ad8aa12882f7d",
+  "sourceDigestAfter": "d8606d23b24bdef2140b8c6db31b6b8c56b984aec8281cd3d60ad8aa12882f7d",
+  "platform": "windows-amd64"
+}

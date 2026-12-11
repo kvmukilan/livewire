@@ -1,0 +1,10 @@
+{
+  "reason": "generated files over 1 MiB that are not text records",
+  "files": [
+    {
+      "path": "benchmark/qualifybench.exe",
+      "bytes": 6818816,
+      "sha256": "c020dc4201ec1c6a97137036e90d95c4c9b29c702fb03bafd89834318325a25e"
+    }
+  ]
+}

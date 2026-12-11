@@ -1,0 +1,9 @@
+==> python-tests
+Python interpreter: /usr/bin/python3 (3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0])
+$ /usr/bin/python3 -m unittest discover -s scripts -p test_*.py
+........................................
+----------------------------------------------------------------------
+Ran 40 tests in 1.553s
+
+OK
+==> python-tests ok (1.768s)
