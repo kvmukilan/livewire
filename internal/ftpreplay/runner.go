@@ -19,7 +19,11 @@ import (
 	"github.com/kvmukilan/livewire/internal/replay"
 )
 
-const maxDataBytes = 64 << 20
+const (
+	maxDataBytes      = 64 << 20
+	maxReplyLineBytes = 64 << 10
+	maxReplyBytes     = 1 << 20
+)
 
 type Config struct {
 	Control   *replay.Session
@@ -174,7 +178,7 @@ func RunContext(ctx context.Context, cfg Config) (result Result, retErr error) {
 			continue
 		}
 
-		rawReply, actual, err := readReply(reader, cfg.Timeout)
+		rawReply, actual, err := readReply(reader)
 		if err != nil {
 			return result, fmt.Errorf("ftpreplay: read reply %d: %w", i, err)
 		}
@@ -323,25 +327,26 @@ func wrapClose(resource string, err error) error {
 	return fmt.Errorf("ftpreplay: close %s: %w", resource, err)
 }
 
-func readReply(reader *bufio.Reader, timeout time.Duration) ([]byte, replay.Message, error) {
-	var raw []byte
-	line, err := reader.ReadString('\n')
+// readReply reads one FTP reply. The caller sets the per-turn deadline on the
+// control connection; the size limits bound memory when a faulty or hostile
+// target streams bytes without line breaks or an endless multi-line reply.
+func readReply(reader *bufio.Reader) ([]byte, replay.Message, error) {
+	raw, err := readReplyLine(reader, nil)
 	if err != nil {
 		return nil, replay.Message{}, err
 	}
-	raw = append(raw, line...)
-	if len(line) < 4 {
+	if len(raw) < 4 {
 		return nil, replay.Message{}, fmt.Errorf("short FTP reply")
 	}
-	if line[3] == '-' {
-		terminator := line[:3] + " "
-		for len(raw) <= 1<<20 {
-			line, err = reader.ReadString('\n')
+	if raw[3] == '-' {
+		terminator := string(raw[:3]) + " "
+		for {
+			start := len(raw)
+			raw, err = readReplyLine(reader, raw)
 			if err != nil {
 				return nil, replay.Message{}, err
 			}
-			raw = append(raw, line...)
-			if strings.HasPrefix(line, terminator) {
+			if strings.HasPrefix(string(raw[start:]), terminator) {
 				break
 			}
 		}
@@ -354,6 +359,28 @@ func readReply(reader *bufio.Reader, timeout time.Duration) ([]byte, replay.Mess
 		return nil, replay.Message{}, fmt.Errorf("decode FTP reply: expected one reply, got %d", len(messages))
 	}
 	return raw, messages[0], nil
+}
+
+// readReplyLine appends one newline-terminated line to raw, failing once the
+// line exceeds maxReplyLineBytes or the whole reply exceeds maxReplyBytes.
+func readReplyLine(reader *bufio.Reader, raw []byte) ([]byte, error) {
+	start := len(raw)
+	for {
+		chunk, err := reader.ReadSlice('\n')
+		if len(raw)-start+len(chunk) > maxReplyLineBytes {
+			return nil, fmt.Errorf("FTP reply line exceeds %d bytes", maxReplyLineBytes)
+		}
+		if len(raw)+len(chunk) > maxReplyBytes {
+			return nil, fmt.Errorf("FTP reply exceeds %d bytes", maxReplyBytes)
+		}
+		raw = append(raw, chunk...)
+		if err == nil {
+			return raw, nil
+		}
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return nil, err
+		}
+	}
 }
 
 func passiveTarget(reply []byte, remote net.Addr) (string, error) {
