@@ -290,26 +290,39 @@ func (p *Packet) parseL4() error {
 	p.l4Off = o
 	p.l4TotalLen = p.ipIndicatedL4Len()
 	b := p.Buf
+	// A first fragment with more to come may end inside the transport header
+	// (a tiny first fragment, or TCP options split across fragments). That is
+	// a valid fragment, not a short frame: leave L4 unparsed, as for later
+	// fragments, so internal/ipreasm can buffer it with the rest of the set.
+	short := func() error {
+		if p.MoreFragments() {
+			return nil
+		}
+		return ErrShort
+	}
 	switch p.proto {
 	case ProtoTCP:
 		if len(b) < o+20 {
-			return ErrShort
+			return short()
 		}
 		dataOff := int(b[o+12]>>4) * 4
-		if dataOff < 20 || len(b) < o+dataOff {
+		if dataOff < 20 {
 			return ErrShort
+		}
+		if len(b) < o+dataOff {
+			return short()
 		}
 		p.isTCP = true
 		p.l4HdrLn = dataOff
 	case ProtoUDP:
 		if len(b) < o+8 {
-			return ErrShort
+			return short()
 		}
 		p.isUDP = true
 		p.l4HdrLn = 8
 	case ProtoICMPv4, ProtoICMPv6:
 		if len(b) < o+8 {
-			return ErrShort
+			return short()
 		}
 		p.isICMP = true
 		p.l4HdrLn = 8
