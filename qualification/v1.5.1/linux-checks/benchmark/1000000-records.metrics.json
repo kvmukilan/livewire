@@ -1,0 +1,21 @@
+{
+  "case": "1000000-records",
+  "decodedBytes": 60000000,
+  "error": "",
+  "expectedLimit": false,
+  "go": "go1.26.12",
+  "hostOS": "linux/amd64",
+  "loadSeconds": 0.221978263,
+  "logicalCPUs": 4,
+  "memoryMethod": "Go heap sampled every 10ms; runtime reservation is not process RSS",
+  "observedPeakRSSBytes": 986783744,
+  "passed": true,
+  "planSeconds": 1.063851835,
+  "platform": "linux/amd64",
+  "processor": "amd64",
+  "records": 1000000,
+  "rssMethod": "Observed OS process high-water mark at 10ms intervals; excludes fixture file cache",
+  "runtimeReservedBytes": 1041652216,
+  "sampledPeakHeapBytes": 901317128,
+  "sourceDigest": "2263267d4ec5b73a34e8d9ade893108ff500ccd4430a6c2433bde38e79ff2d63"
+}

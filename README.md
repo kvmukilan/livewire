@@ -37,13 +37,13 @@ cover installation, the two replay workflows and secure captures.
 
 ## Install
 
-1.3.0 is the latest release with published binaries; newer tags are
-source-only so far (`go build ./cmd/livewire`).
+1.5.1 is the latest release with published binaries; 1.5.0 was
+source-only (`go build ./cmd/livewire`).
 
 **Linux** (x86-64; use `linux-arm64` on ARM):
 
 ```sh
-VERSION=1.3.0
+VERSION=1.5.1
 curl -fsSLO "https://github.com/kvmukilan/livewire/releases/download/v$VERSION/livewire-$VERSION-linux-amd64"
 curl -fsSLO "https://github.com/kvmukilan/livewire/releases/download/v$VERSION/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS

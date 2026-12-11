@@ -1,0 +1,270 @@
+{
+  "adapterVersions": {
+    "dnp3": "3",
+    "dns/tcp": "3",
+    "dns/udp": "3",
+    "ftp": "3",
+    "http/1": "3",
+    "iec104": "1",
+    "modbus-tcp": "3",
+    "mqtt": "3",
+    "ssh-reterminate": "3",
+    "tls-reterminate": "3"
+  },
+  "adaptive": true,
+  "attempts": 3,
+  "captureDigest": "sha256:dd9e3ab955e4f8ac33469ec7a26288e60de5a33247d6e0257b7e267eac8d0539",
+  "flows": null,
+  "iface": "",
+  "intent": "application",
+  "limitations": [
+    "tcp-0: semantic TCP uses a fresh live socket; the operating system controls segmentation, retransmissions, and congestion behavior"
+  ],
+  "outcome": {
+    "attempts": 3,
+    "consistent": true,
+    "didNotComplete": 0,
+    "different": 0,
+    "intermittent": false,
+    "requested": 3,
+    "sameAsRecording": 3,
+    "sessions": {
+      "didNotComplete": 0,
+      "different": 0,
+      "sameAsRecording": 3,
+      "unverified": 0,
+      "wireOnly": 0
+    },
+    "status": "matched",
+    "unverified": 0,
+    "verdict": "same",
+    "wireOnly": 0
+  },
+  "paced": false,
+  "preflight": {
+    "confidence": 100,
+    "findings": [
+      {
+        "code": "payload-replayable",
+        "detail": "client payloads are available for application-level replay and comparison",
+        "severity": "info"
+      }
+    ],
+    "icmpSessions": 0,
+    "packets": 12,
+    "rawFrames": 0,
+    "sessions": 1,
+    "tcpFlows": 1,
+    "udpSessions": 0
+  },
+  "profile": "functional",
+  "rawL4": false,
+  "replayPlan": {
+    "entries": [
+      {
+        "adapter": "iec104",
+        "capabilities": {
+          "incremental": true,
+          "recovery": "read-only restart",
+          "stateful": true
+        },
+        "driver": "semantic-tcp",
+        "fidelity": "semantic",
+        "fingerprint": "30fbe4f79388",
+        "mode": "semantic",
+        "packetIndexes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "sessionId": "tcp-0",
+        "transformations": [
+          "application messages decoded and dynamic fields prepared by iec104"
+        ],
+        "transport": "tcp",
+        "warnings": [
+          "semantic TCP uses a fresh live socket; the operating system controls segmentation, retransmissions, and congestion behavior"
+        ]
+      }
+    ],
+    "packets": 12,
+    "profile": "functional"
+  },
+  "selectedPackets": 12,
+  "sessions": [
+    {
+      "adapter": "iec104",
+      "attempt": 1,
+      "cleanup": "complete",
+      "comparedResponses": 13,
+      "completed": true,
+      "driver": "semantic-tcp",
+      "expectedResponses": 13,
+      "fidelity": "semantic",
+      "fingerprint": "30fbe4f79388",
+      "matched": true,
+      "mode": "semantic",
+      "observedResponses": 13,
+      "packetCount": 12,
+      "protocol": "tcp",
+      "received": 13,
+      "sent": 4,
+      "sessionId": "tcp-0",
+      "status": "matched",
+      "target": "127.0.0.1:51993",
+      "timing": {
+        "liveResponseMs": 0,
+        "maxLiveResponseMs": 0,
+        "maxPacingDriftMs": 0,
+        "recordedResponseMs": 1,
+        "samples": [
+          {
+            "liveMs": 0,
+            "recordedMs": 1
+          },
+          {
+            "liveMs": 0,
+            "recordedMs": 1
+          },
+          {
+            "liveMs": 0,
+            "recordedMs": 1
+          }
+        ],
+        "turns": 3
+      },
+      "transformations": [
+        "iec104: additional live event observed; payload not compared to capture",
+        "captured client FIN replayed as a TCP write half-close"
+      ],
+      "verificationScope": "application messages",
+      "verified": true,
+      "warnings": [
+        "semantic TCP uses a fresh live socket; the operating system controls segmentation, retransmissions, and congestion behavior"
+      ]
+    },
+    {
+      "adapter": "iec104",
+      "attempt": 2,
+      "cleanup": "complete",
+      "comparedResponses": 13,
+      "completed": true,
+      "driver": "semantic-tcp",
+      "expectedResponses": 13,
+      "fidelity": "semantic",
+      "fingerprint": "30fbe4f79388",
+      "matched": true,
+      "mode": "semantic",
+      "observedResponses": 13,
+      "packetCount": 12,
+      "protocol": "tcp",
+      "received": 13,
+      "sent": 4,
+      "sessionId": "tcp-0",
+      "status": "matched",
+      "target": "127.0.0.1:51993",
+      "timing": {
+        "liveResponseMs": 0,
+        "maxLiveResponseMs": 0,
+        "maxPacingDriftMs": 0,
+        "recordedResponseMs": 1,
+        "samples": [
+          {
+            "liveMs": 0,
+            "recordedMs": 1
+          },
+          {
+            "liveMs": 0,
+            "recordedMs": 1
+          },
+          {
+            "liveMs": 0,
+            "recordedMs": 1
+          }
+        ],
+        "turns": 3
+      },
+      "transformations": [
+        "iec104: additional live event observed; payload not compared to capture",
+        "captured client FIN replayed as a TCP write half-close"
+      ],
+      "verificationScope": "application messages",
+      "verified": true,
+      "warnings": [
+        "semantic TCP uses a fresh live socket; the operating system controls segmentation, retransmissions, and congestion behavior"
+      ]
+    },
+    {
+      "adapter": "iec104",
+      "attempt": 3,
+      "cleanup": "complete",
+      "comparedResponses": 13,
+      "completed": true,
+      "driver": "semantic-tcp",
+      "expectedResponses": 13,
+      "fidelity": "semantic",
+      "fingerprint": "30fbe4f79388",
+      "matched": true,
+      "mode": "semantic",
+      "observedResponses": 13,
+      "packetCount": 12,
+      "protocol": "tcp",
+      "received": 13,
+      "sent": 4,
+      "sessionId": "tcp-0",
+      "status": "matched",
+      "target": "127.0.0.1:51993",
+      "timing": {
+        "liveResponseMs": 0.18899999999999997,
+        "maxLiveResponseMs": 0.567,
+        "maxPacingDriftMs": 0,
+        "recordedResponseMs": 1,
+        "samples": [
+          {
+            "liveMs": 0,
+            "recordedMs": 1
+          },
+          {
+            "liveMs": 0.567,
+            "recordedMs": 1
+          },
+          {
+            "liveMs": 0,
+            "recordedMs": 1
+          }
+        ],
+        "turns": 3
+      },
+      "transformations": [
+        "iec104: additional live event observed; payload not compared to capture",
+        "captured client FIN replayed as a TCP write half-close"
+      ],
+      "verificationScope": "application messages",
+      "verified": true,
+      "warnings": [
+        "semantic TCP uses a fresh live socket; the operating system controls segmentation, retransmissions, and congestion behavior"
+      ]
+    }
+  ],
+  "tool": "livewire",
+  "transformations": [
+    "target IP and link-layer addresses retargeted",
+    "TCP sequence and acknowledgement numbers aligned to the live session",
+    "checksums recomputed after header changes",
+    "client acknowledgements adapted to the live device response length",
+    "captured packet timing not preserved",
+    "repeated TCP sessions used a fresh client port and ISN so the device would not treat them as duplicate connections"
+  ],
+  "verify": "lenient",
+  "version": "1.5.1",
+  "when": "2026-12-11T15:27:37Z"
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "case": "10MiB",
+    "passed": true,
+    "evidence": [
+      {
+        "path": "10MiB.metrics.json",
+        "sha256": "bd546e219fc287d64e83b548ec2011ba6778f1121b2e58d9f801517b0040e58d"
+      }
+    ]
+  },
+  {
+    "case": "100MiB",
+    "passed": true,
+    "evidence": [
+      {
+        "path": "100MiB.metrics.json",
+        "sha256": "b0d63e617743ddf1367a7795a8df72557038bac1c8e4591950895c71b4f0f808"
+      }
+    ]
+  },
+  {
+    "case": "512MiB",
+    "passed": true,
+    "evidence": [
+      {
+        "path": "512MiB.metrics.json",
+        "sha256": "d46ef42c48c9310243e860624a577a6295c8ec4a3958e32186b4cf6d7a226678"
+      }
+    ]
+  },
+  {
+    "case": "513MiB-limit",
+    "passed": true,
+    "evidence": [
+      {
+        "path": "513MiB-limit.metrics.json",
+        "sha256": "80833e6132200f74becf476bea93cf12bbf8004f958eb6454c0ddbf447ba4892"
+      }
+    ]
+  },
+  {
+    "case": "1000000-records",
+    "passed": true,
+    "evidence": [
+      {
+        "path": "1000000-records.metrics.json",
+        "sha256": "4fdda3e7614907202e8b4047b569116d07490274827404ce00d7cf379636050d"
+      }
+    ]
+  },
+  {
+    "case": "1000001-records-limit",
+    "passed": true,
+    "evidence": [
+      {
+        "path": "1000001-records-limit.metrics.json",
+        "sha256": "48682bbfefa63c26de610a808e9dbf3fbc60151861e42289d73ffc6b5020b995"
+      }
+    ]
+  }
+]

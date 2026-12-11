@@ -1,0 +1,7 @@
+{
+  "exitCode": 0,
+  "logSHA256": "c1bed12c98ef6ea81e25377ac6717d9eb1f9e4b3eb9aa79ad0bd635367662c22",
+  "passLine": "--- PASS: TestRecordedPacketLabTranscript (0.71s)",
+  "scope": "Extracted exact successful Go test line; full log remains private. The named test independently validates the retained transcript.",
+  "test": "TestRecordedPacketLabTranscript"
+}

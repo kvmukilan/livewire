@@ -5,7 +5,7 @@
 > Windows commands once that is done.
 
 This guide describes the current command contract (1.1 and later, including the
-1.3.0 release binaries): `live` is stateful application replay and `reproduce` is
+1.5.1 release binaries): `live` is stateful application replay and `reproduce` is
 the stateless packet sender. For a 1.0.1 binary, use the
 [1.0.1 Windows guide](https://github.com/kvmukilan/livewire/blob/v1.0.1/docs/WINDOWS-QUICKSTART.md).
 

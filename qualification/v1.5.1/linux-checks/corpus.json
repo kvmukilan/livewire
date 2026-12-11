@@ -1,0 +1,16 @@
+{
+  "command": [
+    "go",
+    "run",
+    "./scripts/qualify",
+    "corpus",
+    "-output",
+    "/home/runner/work/_temp/native-checks/corpus"
+  ],
+  "started": "2026-12-11T15:19:53.923445Z",
+  "finished": "2026-12-11T15:19:59.190860Z",
+  "exitCode": 0,
+  "sourceDigest": "2263267d4ec5b73a34e8d9ade893108ff500ccd4430a6c2433bde38e79ff2d63",
+  "sourceDigestAfter": "2263267d4ec5b73a34e8d9ade893108ff500ccd4430a6c2433bde38e79ff2d63",
+  "platform": "linux-amd64"
+}

@@ -1,0 +1,43 @@
+==> test
+$ go test -count=1 ./...
+ok  	github.com/kvmukilan/livewire/cmd/livewire	7.000s
+ok  	github.com/kvmukilan/livewire/internal/adapters	0.311s
+ok  	github.com/kvmukilan/livewire/internal/backend	0.245s
+?   	github.com/kvmukilan/livewire/internal/buildinfo	[no test files]
+ok  	github.com/kvmukilan/livewire/internal/compare	0.005s
+ok  	github.com/kvmukilan/livewire/internal/dissect	0.010s
+ok  	github.com/kvmukilan/livewire/internal/edit	0.008s
+ok  	github.com/kvmukilan/livewire/internal/engine	0.018s
+ok  	github.com/kvmukilan/livewire/internal/evidence	0.004s
+?   	github.com/kvmukilan/livewire/internal/flow	[no test files]
+ok  	github.com/kvmukilan/livewire/internal/ftpreplay	0.147s
+ok  	github.com/kvmukilan/livewire/internal/hoststack	0.003s
+ok  	github.com/kvmukilan/livewire/internal/ipreasm	0.213s
+ok  	github.com/kvmukilan/livewire/internal/iterate	0.086s
+ok  	github.com/kvmukilan/livewire/internal/lab	0.916s
+ok  	github.com/kvmukilan/livewire/internal/livereplay	0.284s
+ok  	github.com/kvmukilan/livewire/internal/orchestration	0.030s
+ok  	github.com/kvmukilan/livewire/internal/pcapio	0.013s
+ok  	github.com/kvmukilan/livewire/internal/planexec	0.034s
+ok  	github.com/kvmukilan/livewire/internal/qualification	4.982s
+ok  	github.com/kvmukilan/livewire/internal/recording	0.058s
+ok  	github.com/kvmukilan/livewire/internal/replay	7.290s
+ok  	github.com/kvmukilan/livewire/internal/replayintent	0.007s
+ok  	github.com/kvmukilan/livewire/internal/replaylab	3.297s
+ok  	github.com/kvmukilan/livewire/internal/runstate	0.096s
+ok  	github.com/kvmukilan/livewire/internal/runvars	0.002s
+ok  	github.com/kvmukilan/livewire/internal/secureexec	0.037s
+ok  	github.com/kvmukilan/livewire/internal/securefile	0.007s
+ok  	github.com/kvmukilan/livewire/internal/sshreplay	1.095s
+ok  	github.com/kvmukilan/livewire/internal/stateless	0.002s
+ok  	github.com/kvmukilan/livewire/internal/supportbundle	0.011s
+ok  	github.com/kvmukilan/livewire/internal/tlsreplay	4.320s
+ok  	github.com/kvmukilan/livewire/internal/tui	0.002s
+ok  	github.com/kvmukilan/livewire/internal/units	0.002s
+ok  	github.com/kvmukilan/livewire/internal/webui	0.081s
+ok  	github.com/kvmukilan/livewire/internal/wire	0.004s
+?   	github.com/kvmukilan/livewire/scripts/qualify	[no test files]
+?   	github.com/kvmukilan/livewire/scripts/replaylab	[no test files]
+?   	github.com/kvmukilan/livewire/scripts/task	[no test files]
+?   	github.com/kvmukilan/livewire/test/echoserver	[no test files]
+==> test ok (19.179s)

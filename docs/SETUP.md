@@ -4,12 +4,11 @@ Copy-paste instructions to get Livewire working on a machine that has nothing
 installed. Pick your operating system, run the blocks in order, then confirm with
 [Check it works](#check-it-works).
 
-The download blocks target **1.3.0**, the latest release with published
+The download blocks target **1.5.1**, the latest release with published
 binaries on the [Releases page](https://github.com/kvmukilan/livewire/releases).
-Newer tags (1.5.x) are source-only so far: to run one, use
-[Build from source](#build-from-source). This page follows the current source
-tree; for the exact 1.3.0 command set see the
-[1.3.0 command reference](https://github.com/kvmukilan/livewire/blob/v1.3.0/docs/COMMANDS.md).
+1.5.0 was published source-only; use 1.5.1 instead. This page follows the
+current source tree; for the exact 1.5.1 command set see the
+[1.5.1 command reference](https://github.com/kvmukilan/livewire/blob/v1.5.1/docs/COMMANDS.md).
 For replay intent and a preview before sending, start with [WORKFLOW.md](WORKFLOW.md).
 Once it runs, [COMMANDS.md](COMMANDS.md) explains every command.
 
@@ -32,7 +31,7 @@ Socket-based application replay, including HTTP/TLS/FTP/SSH, needs neither drive
 Open **PowerShell** (a normal one is fine for this step) and paste:
 
 ```powershell
-$Version = "1.3.0"
+$Version = "1.5.1"
 $Release = "https://github.com/kvmukilan/livewire/releases/download/v$Version"
 New-Item -ItemType Directory -Force C:\livewire | Out-Null
 Set-Location C:\livewire
@@ -114,7 +113,7 @@ to list them, and paste the whole `\Device\NPF_{...}` value:
 ### 1. Download it
 
 ```bash
-VERSION=1.3.0
+VERSION=1.5.1
 curl -fsSLO "https://github.com/kvmukilan/livewire/releases/download/v$VERSION/livewire-$VERSION-linux-amd64"
 curl -fsSLO "https://github.com/kvmukilan/livewire/releases/download/v$VERSION/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS
