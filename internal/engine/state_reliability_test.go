@@ -177,7 +177,7 @@ func TestConversationRawHandshakeHasFiniteRetryBudget(t *testing.T) {
 	c, _ := reliabilityConversation(t, ConvConfig{RawL4: true, ResendBudget: 2})
 	r := responderFunc(func([]byte, time.Time) [][]byte { return nil })
 	out, err := Drive(c, backend.NewMock(r, c.link, time.Unix(0, 0)), 1000)
-	if err != nil || !out.Aborted || out.Retransmits != 2 || !strings.Contains(out.Reason, "no progress") {
+	if err != nil || !out.Aborted || out.Retransmits != 2 || !strings.Contains(out.Reason, "no progress after") {
 		t.Fatalf("raw handshake did not exhaust retry budget: outcome=%+v error=%v", out, err)
 	}
 }
@@ -274,7 +274,7 @@ func TestDriverContinuousNoiseCannotStarveRetryDeadline(t *testing.T) {
 	r := responderFunc(func([]byte, time.Time) [][]byte { return nil })
 	b := &noisyBackend{MockBackend: backend.NewMock(r, c.link, start), now: start}
 	out, err := Drive(c, b, 100)
-	if err != nil || !out.Aborted || out.Retransmits != 2 || !strings.Contains(out.Reason, "no progress") {
+	if err != nil || !out.Aborted || out.Retransmits != 2 || !strings.Contains(out.Reason, "no progress after") {
 		t.Fatalf("continuous receives starved timer: outcome=%+v error=%v", out, err)
 	}
 }

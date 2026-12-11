@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -75,6 +76,36 @@ func TestUploadStoresFilesWithoutOverwriting(t *testing.T) {
 		if strings.HasPrefix(e.Name(), ".upload-") {
 			t.Fatalf("temporary upload %q left behind", e.Name())
 		}
+	}
+}
+
+// A key log uploaded as <capture>.keys (the CLI default name) must be usable
+// by every handler that takes a key log, FTP replay included.
+func TestUploadedKeysFileAcceptedByFTP(t *testing.T) {
+	dir := t.TempDir()
+	writeWebTestPcap(t, dir)
+	s, h := testServerHandler(t, dir)
+	w := uploadRequest(s, "kind=keylog&name=x.keys", "application/octet-stream", s.CSRFToken(), []byte("CLIENT_RANDOM 00 00\n"))
+	if w.Code != http.StatusOK {
+		t.Fatalf("upload status %d: %s", w.Code, w.Body)
+	}
+	if _, err := s.planningKeyLog("x.keys"); err != nil {
+		t.Fatalf("planning refused uploaded .keys file: %v", err)
+	}
+	closed, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := closed.Addr().String()
+	if err := closed.Close(); err != nil {
+		t.Fatal(err)
+	}
+	w = postJSON(t, h, "/api/ftp", map[string]any{"pcap": "sample.pcap", "target": target, "keylog": "x.keys", "timeoutSeconds": 1})
+	if strings.Contains(w.Body.String(), "unsupported artifact type") {
+		t.Fatalf("/api/ftp refused uploaded .keys key log: status=%d body=%s", w.Code, w.Body)
+	}
+	if w.Code == http.StatusOK {
+		waitServerJob(t, s)
 	}
 }
 

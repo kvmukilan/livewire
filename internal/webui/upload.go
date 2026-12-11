@@ -28,6 +28,10 @@ const (
 
 var errUploadTooLarge = errors.New("file exceeds the upload limit")
 
+// keyLogExtensions are the TLS key log names every handler accepts. ".keys"
+// is what the CLI looks for next to a capture by default.
+var keyLogExtensions = []string{".keylog", ".log", ".txt", ".keys"}
+
 // uploadKinds maps the file's role to the extensions the run handlers accept
 // for it, so an uploaded file is always usable by name afterwards.
 var uploadKinds = map[string]struct {
@@ -38,7 +42,7 @@ var uploadKinds = map[string]struct {
 	secret bool
 }{
 	"capture": {[]string{".pcap", ".pcapng"}, maxCaptureUpload, false},
-	"keylog":  {[]string{".keylog", ".log", ".txt", ".keys"}, maxSupportUpload, true},
+	"keylog":  {keyLogExtensions, maxSupportUpload, true},
 	"ca":      {[]string{".pem", ".crt"}, maxSupportUpload, false},
 	"key":     {[]string{".pem", ".key", ".txt"}, maxSupportUpload, true},
 	"hostkey": {[]string{".pub", ".txt"}, maxSupportUpload, false},

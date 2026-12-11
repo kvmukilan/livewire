@@ -69,10 +69,18 @@ func (a *AtomicFile) PreservePartial() (string, error) {
 	return path, err
 }
 
+// linkFile is the primary publication step. It is a variable so tests can
+// simulate volumes without hard-link support.
+var linkFile = os.Link
+
 // Commit flushes, closes, and publishes the completed file without replacing an
 // existing target. A hard link is used for the publication step because link
 // creation is atomic and has consistent no-replace semantics on Unix and
-// Windows; os.Rename would silently overwrite on Unix but fail on Windows.
+// Windows; os.Rename would silently overwrite an existing target on both.
+//
+// Removable media formatted as FAT or exFAT has no hard links, so when the link
+// fails for any reason other than an existing target, Commit falls back to a
+// rename that refuses to replace the target (see renameNoReplace).
 func (a *AtomicFile) Commit() error {
 	if a == nil || a.file == nil {
 		return fmt.Errorf("securefile: no open temporary file")
@@ -86,8 +94,23 @@ func (a *AtomicFile) Commit() error {
 	}
 	a.file = nil
 	if len(errs) == 0 {
-		if err := os.Link(a.tmp, a.target); err != nil {
-			errs = append(errs, err)
+		if err := linkFile(a.tmp, a.target); err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return err
+			}
+			// #nosec G703 -- target is the caller's local artifact path; the
+			// fallback runs only when nothing exists there.
+			if _, statErr := os.Lstat(a.target); statErr == nil {
+				return errors.Join(err, fmt.Errorf("securefile: target %q already exists: %w", a.target, os.ErrExist))
+			} else if !errors.Is(statErr, os.ErrNotExist) {
+				return errors.Join(err, statErr)
+			}
+			if renameErr := renameNoReplace(a.tmp, a.target); renameErr != nil {
+				return errors.Join(err, renameErr)
+			}
+			// The temporary file itself became the target; Abort must not
+			// remove it.
+			a.tmp = ""
 		} else if err := os.Remove(a.tmp); err != nil {
 			// The target is already a complete published link. Keep tmp recorded
 			// so Abort can retry only its cleanup; it must never remove target.
