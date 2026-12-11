@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"net/netip"
 	"testing"
+	"time"
 
 	"github.com/kvmukilan/livewire/internal/wire"
 )
@@ -256,5 +257,76 @@ func TestReassembleAllIndexedSources(t *testing.T) {
 	}
 	if p, err := wire.Parse(out[1], wire.LinkEthernet); err != nil || p.IsFragment() {
 		t.Fatalf("output 1 is not a reassembled datagram: %v", err)
+	}
+}
+
+// A stale incomplete set must not poison a later datagram that reuses the same
+// IPv4 ID between the same hosts (16-bit IDs wrap on long captures).
+func TestReusedIDStartsFreshBuffer(t *testing.T) {
+	frames := [][]byte{
+		makeIPv4(7, 17, 0, true, bytes.Repeat([]byte{0xaa}, 16)),  // stale, never completed
+		makeIPv4(7, 17, 0, true, bytes.Repeat([]byte{0xbb}, 16)),  // new datagram, same ID
+		makeIPv4(7, 17, 16, false, bytes.Repeat([]byte{0xbb}, 8)), // completes the new one
+	}
+	out, sources, dropped, err := ReassembleAllIndexed(frames, wire.LinkEthernet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || dropped != 1 {
+		t.Fatalf("out=%d dropped=%d, want out=1 dropped=1", len(out), dropped)
+	}
+	if len(sources) != 1 || sources[0] != 2 {
+		t.Fatalf("sources = %v, want [2]", sources)
+	}
+	p, err := wire.Parse(out[0], wire.LinkEthernet)
+	if err != nil || p.IsFragment() {
+		t.Fatalf("output is not a reassembled datagram: %v", err)
+	}
+	// The bytes form a UDP header, so skip the recomputed checksum at [6:8].
+	got := append([]byte(nil), out[0][p.L3PayloadOffset():]...)
+	if len(got) != 24 || !bytes.Equal(got[:6], bytes.Repeat([]byte{0xbb}, 6)) || !bytes.Equal(got[8:], bytes.Repeat([]byte{0xbb}, 16)) {
+		t.Fatalf("reassembled payload = %x, want the second datagram's bytes", got)
+	}
+}
+
+// Repeated copies of a first fragment whose last fragment never arrives must
+// not make reassembly quadratic.
+func TestDuplicateFirstFragmentsAreLinear(t *testing.T) {
+	const n = 20000
+	frag := makeIPv4(9, 17, 0, true, bytes.Repeat([]byte{0x11}, 1480))
+	frames := make([][]byte, n)
+	for i := range frames {
+		frames[i] = frag
+	}
+	start := time.Now()
+	out, dropped, err := ReassembleAll(frames, wire.LinkEthernet)
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 0 || dropped != 1 {
+		t.Fatalf("out=%d dropped=%d, want out=0 dropped=1", len(out), dropped)
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("%d duplicate fragments took %v", n, elapsed)
+	}
+}
+
+// A set that grows past maxPieces distinct fragments is dropped instead of
+// being held and rescanned, and a later datagram with that ID still completes.
+func TestFragmentPieceCapDropsSet(t *testing.T) {
+	var frames [][]byte
+	for k := 0; k < maxPieces; k++ {
+		frames = append(frames, makeIPv4(11, 17, 8*k, true, make([]byte, 8)))
+	}
+	frames = append(frames, makeIPv4(11, 17, 0, true, make([]byte, 16))) // maxPieces+1
+	full := udpDatagram(1000, 2000, []byte("0123456789ABCDEF"))
+	frames = append(frames, makeIPv4(11, 17, 0, true, full[:16]), makeIPv4(11, 17, 16, false, full[16:]))
+	out, sources, dropped, err := ReassembleAllIndexed(frames, wire.LinkEthernet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || dropped != 1 || sources[0] != len(frames)-1 {
+		t.Fatalf("out=%d dropped=%d sources=%v, want the over-cap set dropped and the next datagram emitted", len(out), dropped, sources)
 	}
 }
