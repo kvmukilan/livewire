@@ -40,8 +40,8 @@ type piece struct {
 	more   bool
 }
 
-// pieceSet holds one datagram's fragments sorted by offset (arrival order
-// within an offset), and whether a final (MF clear) fragment has arrived.
+// pieceSet holds one datagram's fragments sorted by offset, at most one per
+// offset, and whether a final (MF clear) fragment has arrived.
 type pieceSet struct {
 	pieces  []piece
 	sawLast bool
@@ -55,25 +55,39 @@ const (
 	pieceConflict
 )
 
-// add inserts pc unless it exactly duplicates a held piece. A piece at the same
-// offset as a held one whose overlapping bytes differ is a conflict: the set
-// cannot belong to the same datagram, and nothing is inserted.
+// add inserts pc. A piece at an offset already held is merged into the held
+// one when their overlapping bytes agree: the longer data is kept and MF is
+// cleared if either had it clear, which covers exactly the bytes assembly
+// would take from both. Merging keeps one piece per offset, so repeated or
+// growing fragments at one offset cost one comparison each. A merge that
+// changes nothing is a duplicate. Overlapping bytes that differ are a
+// conflict: the set cannot belong to the same datagram, and nothing changes.
 func (s *pieceSet) add(pc piece) addResult {
-	lo := sort.Search(len(s.pieces), func(i int) bool { return s.pieces[i].offset >= pc.offset })
-	hi := lo
-	for ; hi < len(s.pieces) && s.pieces[hi].offset == pc.offset; hi++ {
-		held := s.pieces[hi]
-		if held.more == pc.more && bytes.Equal(held.data, pc.data) {
-			return pieceDuplicate
-		}
+	i := sort.Search(len(s.pieces), func(i int) bool { return s.pieces[i].offset >= pc.offset })
+	if i < len(s.pieces) && s.pieces[i].offset == pc.offset {
+		held := &s.pieces[i]
 		n := min(len(held.data), len(pc.data))
 		if !bytes.Equal(held.data[:n], pc.data[:n]) {
 			return pieceConflict
 		}
+		changed := false
+		if len(pc.data) > len(held.data) {
+			held.data = pc.data
+			changed = true
+		}
+		if held.more && !pc.more {
+			held.more = false
+			s.sawLast = true
+			changed = true
+		}
+		if !changed {
+			return pieceDuplicate
+		}
+		return pieceAdded
 	}
 	s.pieces = append(s.pieces, piece{})
-	copy(s.pieces[hi+1:], s.pieces[hi:])
-	s.pieces[hi] = pc
+	copy(s.pieces[i+1:], s.pieces[i:])
+	s.pieces[i] = pc
 	if !pc.more {
 		s.sawLast = true
 	}

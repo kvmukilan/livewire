@@ -330,3 +330,51 @@ func TestFragmentPieceCapDropsSet(t *testing.T) {
 		t.Fatalf("out=%d dropped=%d sources=%v, want the over-cap set dropped and the next datagram emitted", len(out), dropped, sources)
 	}
 }
+
+// Fragments at one offset that keep growing (8, 16, 24, ... bytes) must not
+// be kept and compared pairwise, which made reassembly cubic.
+func TestGrowingSameOffsetFragmentsAreFast(t *testing.T) {
+	const k = 4000
+	data := bytes.Repeat([]byte{0x33}, 8*k)
+	frames := make([][]byte, k)
+	for i := range frames {
+		frames[i] = makeIPv4(13, 17, 0, true, data[:8*(i+1)])
+	}
+	start := time.Now()
+	out, dropped, err := ReassembleAll(frames, wire.LinkEthernet)
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 0 || dropped != 1 {
+		t.Fatalf("out=%d dropped=%d, want out=0 dropped=1", len(out), dropped)
+	}
+	if elapsed > 2*time.Second {
+		t.Fatalf("%d growing same-offset fragments took %v", k, elapsed)
+	}
+}
+
+// Merging same-offset pieces keeps the union of their bytes and the final
+// flag, whatever order they arrive in.
+func TestSameOffsetPiecesMerge(t *testing.T) {
+	full := udpDatagram(1000, 2000, []byte("0123456789ABCDEFGHIJKLMN")) // 32 bytes
+	for _, order := range [][]int{{0, 1, 2}, {1, 0, 2}, {2, 0, 1}} {
+		pool := [][]byte{
+			makeIPv4(5, 17, 0, true, full[:8]),
+			makeIPv4(5, 17, 0, true, full[:16]),
+			makeIPv4(5, 17, 16, false, full[16:]),
+		}
+		var frames [][]byte
+		for _, i := range order {
+			frames = append(frames, pool[i])
+		}
+		out, dropped, err := ReassembleAll(frames, wire.LinkEthernet)
+		if err != nil || dropped != 0 || len(out) != 1 {
+			t.Fatalf("order %v: err=%v dropped=%d out=%d", order, err, dropped, len(out))
+		}
+		p, _ := wire.Parse(out[0], wire.LinkEthernet)
+		if !bytes.Equal(p.Payload(), []byte("0123456789ABCDEFGHIJKLMN")) {
+			t.Fatalf("order %v: payload=%q", order, p.Payload())
+		}
+	}
+}
