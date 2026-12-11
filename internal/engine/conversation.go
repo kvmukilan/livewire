@@ -156,6 +156,10 @@ type Conversation struct {
 	waitingServer bool      // pump last blocked waiting for a server reply
 	turnDrained   bool      // current server turn accepted as complete despite a byte shortfall
 	turnBase      units.Seq // serverRcvd at the start of the current server turn (after the request went out)
+
+	// capturedServerBytes is the sequence-space length of the captured server
+	// side, bounding how much live server data counts as progress.
+	capturedServerBytes uint64
 }
 
 // NewConversation builds a conversation for a captured flow. The flow must
@@ -184,19 +188,26 @@ func NewConversation(f *Flow, opts Options, cfg ConvConfig) (*Conversation, erro
 	if verifier != nil && verifier.captureError != nil {
 		return nil, fmt.Errorf("captured response stream cannot be verified: %w", verifier.captureError)
 	}
+	var capturedServerBytes uint64
+	for _, cp := range f.Packets {
+		if cp.Dir == S2C {
+			capturedServerBytes += uint64(cp.SegLen)
+		}
+	}
 	return &Conversation{
-		flow:       f,
-		sess:       NewSession(f, units.Seq(cISN), tsC, tsS), // server ISN learned later
-		link:       f.Packets[0].Rec.LinkType,
-		cfg:        cfg,
-		phase:      PhaseInit,
-		clientNext: units.Seq(cISN),
-		sender:     senderState{una: units.Seq(cISN)},
-		rto:        cfg.RTO,
-		verify:     verifier,
-		adaptive:   cfg.Adaptive,
-		rawL4:      cfg.RawL4,
-		t0:         f.Packets[0].Rec.Time,
+		capturedServerBytes: capturedServerBytes,
+		flow:                f,
+		sess:                NewSession(f, units.Seq(cISN), tsC, tsS), // server ISN learned later
+		link:                f.Packets[0].Rec.LinkType,
+		cfg:                 cfg,
+		phase:               PhaseInit,
+		clientNext:          units.Seq(cISN),
+		sender:              senderState{una: units.Seq(cISN)},
+		rto:                 cfg.RTO,
+		verify:              verifier,
+		adaptive:            cfg.Adaptive,
+		rawL4:               cfg.RawL4,
+		t0:                  f.Packets[0].Rec.Time,
 	}, nil
 }
 
@@ -209,6 +220,38 @@ func (c *Conversation) Mismatches() []Mismatch {
 		return nil
 	}
 	return c.verify.all
+}
+
+// progressMark is a snapshot of how far the conversation has advanced. Every
+// field only moves forward, so any change between two snapshots means the
+// replay made progress: a phase change, a captured packet consumed, in-order
+// server bytes delivered, or client bytes acknowledged.
+type progressMark struct {
+	phase       Phase
+	ci          int
+	serverKnown bool
+	serverBytes uint32
+	una         units.Seq
+	peerFIN     bool
+}
+
+// progressSlack is how far past the captured server stream in-order server
+// data still counts as progress, allowing for a live reply somewhat longer
+// than the capture's.
+const progressSlack = 64 << 10
+
+func (c *Conversation) progress() progressMark {
+	m := progressMark{phase: c.phase, ci: c.ci, serverKnown: c.serverKnown, una: c.sender.una, peerFIN: c.sender.peerFIN}
+	if c.serverKnown {
+		// Every client packet, and so every unacknowledged client byte, comes
+		// from the capture, but a live server can stream in-order data without
+		// end. Counting its bytes only up to the captured stream length plus
+		// slack keeps an endlessly streaming device from resetting the idle
+		// step count forever.
+		delivered := uint64(c.sess.LiveServerISN.Add(1).Delta(c.serverRcvd))
+		m.serverBytes = uint32(min(delivered, c.capturedServerBytes+progressSlack))
+	}
+	return m
 }
 
 // Phase reports the current lifecycle phase.
