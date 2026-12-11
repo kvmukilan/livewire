@@ -45,6 +45,7 @@ publication, and cleanup. Otherwise existing exit conventions remain.
 `-response-timeout` bounds an individual framed TCP/TLS application or UDP/ICMP
 response (0 keeps protocol defaults; maximum 10 minutes). It does not replace
 the whole-run budget or the raw TCP engine's bounded retransmission timers.
+Those timers abort a silent peer after about 12.6 s by default: 200 ms, doubled after each of five retries (200 ms + 400 ms + … + 6.4 s); the abort reason states the window.
 FTP/FTPS, SSH, transport, and wire routes reject this option. For TCP/TLS
 application replay, `-expect-fault reset|timeout` requires that fault while
 reading an expected response after a request was sent. All selected exchanges
