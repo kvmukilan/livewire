@@ -127,6 +127,9 @@ qualified in the software-lab profile.
 
 ### Dependencies
 
+- Build every release, CI and qualification job with Go 1.26.12, which fixes
+  GO-2026-7052 (excessive CPU in `net/http` when forwarding many trailers) in
+  the Go 1.26.11 standard library.
 - Bump `golang.org/x/crypto` to 0.59.0, `golang.org/x/sys` to 0.50.0 and
   `golang.org/x/term` to 0.48.0; bump `actions/setup-go` to 7.1.0 and
   `actions/setup-node` to 7.2.0.
