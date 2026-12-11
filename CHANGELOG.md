@@ -20,6 +20,13 @@ in the software-lab profile; see the [release audit](docs/RELEASE_AUDIT.md).
   lenient mode; strict comparison stays byte-exact.
 - `livewire --version`, `-version` and `-V` print the version and exit 0;
   they previously exited 2 as an unknown command.
+- A stalled live replay now aborts with `no progress in N steps` instead of
+  `exceeded N steps`, and only when nothing advances.
+- `rewrite` exits 1 on out-of-range edit values it used to accept silently,
+  including VLAN ID 4095, and on VLAN edits to non-Ethernet captures.
+- Traffic on ports 502 and 20000 is treated as Modbus or DNP3 only when it
+  parses cleanly; other traffic there is compared byte for byte, which can
+  abort a strict-mode replay.
 
 ### Accuracy
 
@@ -131,7 +138,8 @@ in the software-lab profile; see the [release audit](docs/RELEASE_AUDIT.md).
 - IP fragment reassembly no longer slows down quadratically on repeated or
   growing fragments, caps a set at 8192 fragments, and recovers a datagram that
   reuses the IP ID of an unfinished set conflicting at the same offset.
-- `convert -reassemble` keeps the capture timestamps of reassembled frames.
+- `convert -reassemble` works again: it failed on every capture, and now keeps
+  the capture timestamps of reassembled frames.
 - Keep the transport checksums of frames truncated by the capture snaplen, and
   no longer panic on frames truncated inside a VLAN tag.
 - `rewrite` rejects out-of-range edit values, and VLAN edits on captures that
@@ -144,8 +152,9 @@ in the software-lab profile; see the [release audit](docs/RELEASE_AUDIT.md).
 - The Modbus/DNP3 port hint is trusted only when the payload parses cleanly.
 - A run that fails before replay starts removes the new `-state-dir` it
   created (only its own empty state files), so it can be retried.
-- Evidence and state files are written with a no-replace rename fallback on
-  FAT/exFAT volumes and long Windows paths.
+- Captures, reports, support bundles and the dashboard certificate are saved
+  on FAT/exFAT volumes, where a capture was previously lost, through a
+  no-replace rename fallback that also handles long Windows paths.
 - Support bundles no longer redact the `tlsSecretsSource` value
   (`none`, `embedded`, `external`).
 - The dashboard's FTP replay accepts `.keys` key logs like the other forms.

@@ -30,7 +30,6 @@ Three earlier 1.5.1 candidates were withdrawn before publication, and their evid
 
 - A first native-checks run failed on Windows: a TLS 1.3 server rejecting a missing client certificate reset the connection before its alert arrived, so the client-certificate explanation was not shown. Pull request 39 fixed it.
 - The next candidate passed every matrix and native check with Go 1.26.11, but the evidence commit then failed the vulnerability gate: GO-2026-7052 (excessive CPU in `net/http` when forwarding many trailers), published 2026-12-08, is reachable in the Go 1.26.11 standard library. The release toolchain was moved to Go 1.26.12, which fixes it, and the candidate, binaries, matrices and native checks above were all rebuilt and rerun on that source.
-
 - A third candidate, `b2c498bdd9`, passed every matrix and native check with Go 1.26.12. It was superseded before publication so that 1.5.1 would include the fixes merged to `main` since, from pull request 40 through 60; its evidence is not used.
 
 ## Publication gates

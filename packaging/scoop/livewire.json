@@ -7,7 +7,7 @@
     "architecture": {
         "64bit": {
             "url": "https://github.com/kvmukilan/livewire/releases/download/v1.5.1/livewire-1.5.1-windows-amd64.zip",
-            "hash": "53f4e28ec31456c1cf8560dfd62237c690db5887fd62d43114ea6d9110fa8b6d"
+            "hash": "9a958104cc1ed87f98784f3682505c724d363b03df36fe16b22eb522337f6bd1"
         }
     },
     "bin": "livewire.exe",
