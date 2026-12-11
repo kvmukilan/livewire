@@ -1,0 +1,43 @@
+==> race
+$ go test -race -count=1 ./...
+ok  	github.com/kvmukilan/livewire/cmd/livewire	17.764s
+ok  	github.com/kvmukilan/livewire/internal/adapters	1.073s
+ok  	github.com/kvmukilan/livewire/internal/backend	1.011s
+?   	github.com/kvmukilan/livewire/internal/buildinfo	[no test files]
+ok  	github.com/kvmukilan/livewire/internal/compare	1.013s
+ok  	github.com/kvmukilan/livewire/internal/dissect	1.034s
+ok  	github.com/kvmukilan/livewire/internal/edit	1.012s
+ok  	github.com/kvmukilan/livewire/internal/engine	1.066s
+ok  	github.com/kvmukilan/livewire/internal/evidence	1.013s
+?   	github.com/kvmukilan/livewire/internal/flow	[no test files]
+ok  	github.com/kvmukilan/livewire/internal/ftpreplay	1.251s
+ok  	github.com/kvmukilan/livewire/internal/hoststack	1.015s
+ok  	github.com/kvmukilan/livewire/internal/ipreasm	1.335s
+ok  	github.com/kvmukilan/livewire/internal/iterate	1.095s
+ok  	github.com/kvmukilan/livewire/internal/lab	1.930s
+ok  	github.com/kvmukilan/livewire/internal/livereplay	2.582s
+ok  	github.com/kvmukilan/livewire/internal/orchestration	1.041s
+ok  	github.com/kvmukilan/livewire/internal/pcapio	1.077s
+ok  	github.com/kvmukilan/livewire/internal/planexec	1.059s
+ok  	github.com/kvmukilan/livewire/internal/qualification	13.993s
+ok  	github.com/kvmukilan/livewire/internal/recording	3.114s
+ok  	github.com/kvmukilan/livewire/internal/replay	8.300s
+ok  	github.com/kvmukilan/livewire/internal/replayintent	1.024s
+ok  	github.com/kvmukilan/livewire/internal/replaylab	4.810s
+ok  	github.com/kvmukilan/livewire/internal/runstate	1.168s
+ok  	github.com/kvmukilan/livewire/internal/runvars	1.014s
+ok  	github.com/kvmukilan/livewire/internal/secureexec	1.148s
+ok  	github.com/kvmukilan/livewire/internal/securefile	1.021s
+ok  	github.com/kvmukilan/livewire/internal/sshreplay	2.140s
+ok  	github.com/kvmukilan/livewire/internal/stateless	1.013s
+ok  	github.com/kvmukilan/livewire/internal/supportbundle	1.062s
+ok  	github.com/kvmukilan/livewire/internal/tlsreplay	5.911s
+ok  	github.com/kvmukilan/livewire/internal/tui	1.011s
+ok  	github.com/kvmukilan/livewire/internal/units	1.015s
+ok  	github.com/kvmukilan/livewire/internal/webui	1.263s
+ok  	github.com/kvmukilan/livewire/internal/wire	1.020s
+?   	github.com/kvmukilan/livewire/scripts/qualify	[no test files]
+?   	github.com/kvmukilan/livewire/scripts/replaylab	[no test files]
+?   	github.com/kvmukilan/livewire/scripts/task	[no test files]
+?   	github.com/kvmukilan/livewire/test/echoserver	[no test files]
+==> race ok (56.692s)

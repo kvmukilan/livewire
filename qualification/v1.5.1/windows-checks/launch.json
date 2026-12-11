@@ -1,0 +1,20 @@
+{
+  "sourceDigest": "2263267d4ec5b73a34e8d9ade893108ff500ccd4430a6c2433bde38e79ff2d63",
+  "commit": "8860a27211a1325a821fb1f1ca60093754d82718",
+  "platform": "windows-amd64",
+  "started": "2026-12-11T15:16:29.501428Z",
+  "goEnvironment": {
+    "GOAMD64": "v1",
+    "GOARCH": "amd64",
+    "GOEXPERIMENT": "",
+    "GOFLAGS": "",
+    "GOOS": "windows"
+  },
+  "goVersion": "go version go1.26.12 windows/amd64",
+  "runner": {
+    "hosted": true,
+    "image": "win25-vs2026",
+    "run": "48810979756",
+    "attempt": "1"
+  }
+}

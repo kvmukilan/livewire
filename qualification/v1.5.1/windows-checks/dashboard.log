@@ -1,0 +1,97 @@
+==> dashboard
+$ node --test scripts/dashboard.test.cjs
+TAP version 13
+# Subtest: changing capture invalidates an old preview and disables Start
+ok 1 - changing capture invalidates an old preview and disables Start
+  ---
+  duration_ms: 25.8991
+  type: 'test'
+  ...
+# Subtest: a late inspection response cannot restore stale state
+ok 2 - a late inspection response cannot restore stale state
+  ---
+  duration_ms: 16.4201
+  type: 'test'
+  ...
+# Subtest: failed reinspection clears the previous successful preview
+ok 3 - failed reinspection clears the previous successful preview
+  ---
+  duration_ms: 1.4272
+  type: 'test'
+  ...
+# Subtest: two rapid Start actions submit only one run
+ok 4 - two rapid Start actions submit only one run
+  ---
+  duration_ms: 2.366
+  type: 'test'
+  ...
+# Subtest: zero gap is sent as zero; session selection cannot silently become all
+ok 5 - zero gap is sent as zero; session selection cannot silently become all
+  ---
+  duration_ms: 0.9729
+  type: 'test'
+  ...
+# Subtest: verified handshake-only results show amber application-incomplete details
+ok 6 - verified handshake-only results show amber application-incomplete details
+  ---
+  duration_ms: 26.6196
+  type: 'test'
+  ...
+# Subtest: certificate failures and failed earlier attempts remain failed
+ok 7 - certificate failures and failed earlier attempts remain failed
+  ---
+  duration_ms: 2.3259
+  type: 'test'
+  ...
+# Subtest: missing reports, cancellation and partial attempts cannot become handshake-only completion
+ok 8 - missing reports, cancellation and partial attempts cannot become handshake-only completion
+  ---
+  duration_ms: 3.4677
+  type: 'test'
+  ...
+# Subtest: Esc only stops a run in progress; Ctrl+Enter and Cmd+Enter start
+ok 9 - Esc only stops a run in progress; Ctrl+Enter and Cmd+Enter start
+  ---
+  duration_ms: 47.9501
+  type: 'test'
+  ...
+# Subtest: an unreachable server says what to do instead of "Failed to fetch"
+ok 10 - an unreachable server says what to do instead of "Failed to fetch"
+  ---
+  duration_ms: 1.8006
+  type: 'test'
+  ...
+# Subtest: a lost status connection is reported, retried, and cleared on recovery
+ok 11 - a lost status connection is reported, retried, and cleared on recovery
+  ---
+  duration_ms: 1.3313
+  type: 'test'
+  ...
+# Subtest: validation messages name the field as it is labelled
+ok 12 - validation messages name the field as it is labelled
+  ---
+  duration_ms: 99.5697
+  type: 'test'
+  ...
+# Subtest: a capture dropped during a run, or with the wrong extension, is explained
+ok 13 - a capture dropped during a run, or with the wrong extension, is explained
+  ---
+  duration_ms: 1.1714
+  type: 'test'
+  ...
+# Subtest: stop and support-bundle failures reach the error line, not only the status pill
+ok 14 - stop and support-bundle failures reach the error line, not only the status pill
+  ---
+  duration_ms: 1.0287
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3800.5957
+==> dashboard ok (28.662s)

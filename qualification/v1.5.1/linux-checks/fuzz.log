@@ -1,0 +1,73 @@
+==> fuzz
+$ go test ./internal/adapters -run=^$ -fuzz=FuzzBuiltInDecoders -fuzztime=200000x -parallel=1 -timeout=2m
+fuzz: elapsed: 0s, gathering baseline coverage: 0/6 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 6/6 completed, now fuzzing with 1 workers
+fuzz: elapsed: 3s, execs: 34725 (11574/sec), new interesting: 43 (total: 49)
+fuzz: elapsed: 6s, execs: 42610 (2627/sec), new interesting: 46 (total: 52)
+fuzz: elapsed: 9s, execs: 42610 (0/sec), new interesting: 46 (total: 52)
+fuzz: elapsed: 11s, execs: 200000 (84076/sec), new interesting: 46 (total: 52)
+PASS
+ok  	github.com/kvmukilan/livewire/internal/adapters	10.880s
+$ go test ./internal/adapters -run=^$ -fuzz=FuzzRulePackCompiler -fuzztime=200000x -parallel=1 -timeout=2m
+fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 1 workers
+fuzz: elapsed: 3s, execs: 35945 (11981/sec), new interesting: 56 (total: 58)
+fuzz: elapsed: 6s, execs: 78179 (14076/sec), new interesting: 82 (total: 84)
+fuzz: elapsed: 9s, execs: 119019 (13615/sec), new interesting: 97 (total: 99)
+fuzz: elapsed: 12s, execs: 153641 (11540/sec), new interesting: 127 (total: 129)
+fuzz: elapsed: 15s, execs: 200000 (17591/sec), new interesting: 128 (total: 130)
+PASS
+ok  	github.com/kvmukilan/livewire/internal/adapters	14.645s
+$ go test ./internal/lab -run=^$ -fuzz=FuzzScenarioParsing -fuzztime=200000x -parallel=1 -timeout=2m
+fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 1 workers
+fuzz: elapsed: 3s, execs: 12092 (4028/sec), new interesting: 10 (total: 12)
+fuzz: elapsed: 6s, execs: 149688 (45896/sec), new interesting: 51 (total: 53)
+fuzz: elapsed: 8s, execs: 200025 (21914/sec), new interesting: 89 (total: 91)
+PASS
+ok  	github.com/kvmukilan/livewire/internal/lab	8.303s
+$ go test ./internal/tlsreplay -run=^$ -fuzz=FuzzTLSRecordAndHandshakeParsing -fuzztime=200000x -parallel=1 -timeout=2m
+fuzz: elapsed: 0s, gathering baseline coverage: 0/3 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 3/3 completed, now fuzzing with 1 workers
+fuzz: elapsed: 3s, execs: 39171 (13055/sec), new interesting: 16 (total: 19)
+fuzz: elapsed: 6s, execs: 81327 (14049/sec), new interesting: 25 (total: 28)
+fuzz: elapsed: 9s, execs: 121616 (13432/sec), new interesting: 31 (total: 34)
+fuzz: elapsed: 12s, execs: 161706 (13364/sec), new interesting: 39 (total: 42)
+fuzz: elapsed: 15s, execs: 200000 (13207/sec), new interesting: 44 (total: 47)
+PASS
+ok  	github.com/kvmukilan/livewire/internal/tlsreplay	14.906s
+$ go test ./internal/pcapio -run=^$ -fuzz=FuzzPCAPNGTLSSecrets -fuzztime=200000x -parallel=1 -timeout=2m
+fuzz: elapsed: 0s, gathering baseline coverage: 0/3 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 3/3 completed, now fuzzing with 1 workers
+fuzz: elapsed: 3s, execs: 63403 (21128/sec), new interesting: 0 (total: 3)
+fuzz: elapsed: 6s, execs: 128685 (21760/sec), new interesting: 0 (total: 3)
+fuzz: elapsed: 9s, execs: 193113 (21480/sec), new interesting: 0 (total: 3)
+fuzz: elapsed: 9s, execs: 200000 (22280/sec), new interesting: 0 (total: 3)
+PASS
+ok  	github.com/kvmukilan/livewire/internal/pcapio	9.312s
+$ go test ./internal/replay -run=^$ -fuzz=FuzzTraceExtractionCoverage -fuzztime=200000x -parallel=1 -timeout=2m
+fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 1 workers
+fuzz: elapsed: 3s, execs: 42993 (14328/sec), new interesting: 14 (total: 16)
+fuzz: elapsed: 6s, execs: 80619 (12541/sec), new interesting: 20 (total: 22)
+fuzz: elapsed: 9s, execs: 140714 (20036/sec), new interesting: 25 (total: 27)
+fuzz: elapsed: 12s, execs: 183914 (14399/sec), new interesting: 28 (total: 30)
+fuzz: elapsed: 13s, execs: 200000 (14310/sec), new interesting: 29 (total: 31)
+PASS
+ok  	github.com/kvmukilan/livewire/internal/replay	13.132s
+$ go test ./internal/ipreasm -run=^$ -fuzz=FuzzIPv6FragmentReassembly -fuzztime=200000x -parallel=1 -timeout=2m
+fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 1 workers
+fuzz: elapsed: 3s, execs: 84739 (28241/sec), new interesting: 4 (total: 6)
+fuzz: elapsed: 6s, execs: 141919 (19057/sec), new interesting: 5 (total: 7)
+fuzz: elapsed: 7s, execs: 200000 (52944/sec), new interesting: 6 (total: 8)
+PASS
+ok  	github.com/kvmukilan/livewire/internal/ipreasm	7.101s
+$ go test ./internal/ipreasm -run=^$ -fuzz=FuzzMalformedFragmentFrames -fuzztime=200000x -parallel=1 -timeout=2m
+fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 1 workers
+fuzz: elapsed: 3s, execs: 98758 (32910/sec), new interesting: 17 (total: 19)
+fuzz: elapsed: 6s, execs: 200000 (34338/sec), new interesting: 27 (total: 29)
+PASS
+ok  	github.com/kvmukilan/livewire/internal/ipreasm	5.952s
+==> fuzz ok (1m56.208s)

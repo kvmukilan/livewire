@@ -1,0 +1,18 @@
+{
+  "sourceDigest": "2263267d4ec5b73a34e8d9ade893108ff500ccd4430a6c2433bde38e79ff2d63",
+  "commit": "8860a27211a1325a821fb1f1ca60093754d82718",
+  "platform": "windows-amd64",
+  "finished": "2026-12-11T15:33:28.213768Z",
+  "passed": true,
+  "requiredChecks": [
+    "build",
+    "vet",
+    "test",
+    "race",
+    "dashboard",
+    "corpus",
+    "protocol-faults",
+    "recovery-cleanup"
+  ],
+  "failedChecks": []
+}

@@ -1,0 +1,8 @@
+{"Time":"2026-12-11T15:32:46.5168963Z","Action":"start","Package":"github.com/kvmukilan/livewire/internal/iterate"}
+{"Time":"2026-12-11T15:32:46.5316839Z","Action":"run","Package":"github.com/kvmukilan/livewire/internal/iterate","Test":"TestCancelledSummaryPreservesEvidenceWithoutClaimingOverallMatch"}
+{"Time":"2026-12-11T15:32:46.5316839Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/iterate","Test":"TestCancelledSummaryPreservesEvidenceWithoutClaimingOverallMatch","Output":"=== RUN   TestCancelledSummaryPreservesEvidenceWithoutClaimingOverallMatch\n"}
+{"Time":"2026-12-11T15:32:46.5316839Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/iterate","Test":"TestCancelledSummaryPreservesEvidenceWithoutClaimingOverallMatch","Output":"--- PASS: TestCancelledSummaryPreservesEvidenceWithoutClaimingOverallMatch (0.00s)\n"}
+{"Time":"2026-12-11T15:32:46.5316839Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/iterate","Test":"TestCancelledSummaryPreservesEvidenceWithoutClaimingOverallMatch","Elapsed":0}
+{"Time":"2026-12-11T15:32:46.5316839Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/iterate","Output":"PASS\n"}
+{"Time":"2026-12-11T15:32:46.5329566Z","Action":"output","Package":"github.com/kvmukilan/livewire/internal/iterate","Output":"ok  \tgithub.com/kvmukilan/livewire/internal/iterate\t0.016s\n"}
+{"Time":"2026-12-11T15:32:46.5329566Z","Action":"pass","Package":"github.com/kvmukilan/livewire/internal/iterate","Elapsed":0.016}

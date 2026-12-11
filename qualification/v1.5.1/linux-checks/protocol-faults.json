@@ -1,0 +1,17 @@
+{
+  "command": [
+    "go",
+    "test",
+    "-count=1",
+    "./cmd/livewire",
+    "./internal/tlsreplay",
+    "./internal/secureexec",
+    "./internal/replayintent"
+  ],
+  "started": "2026-12-11T15:19:59.191043Z",
+  "finished": "2026-12-11T15:20:04.855079Z",
+  "exitCode": 0,
+  "sourceDigest": "2263267d4ec5b73a34e8d9ade893108ff500ccd4430a6c2433bde38e79ff2d63",
+  "sourceDigestAfter": "2263267d4ec5b73a34e8d9ade893108ff500ccd4430a6c2433bde38e79ff2d63",
+  "platform": "linux-amd64"
+}

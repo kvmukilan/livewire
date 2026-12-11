@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: kvmukilan.livewire
+PackageVersion: 1.5.1
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: livewire.exe
+    PortableCommandAlias: livewire
+Commands:
+  - livewire
+ReleaseDate: 2026-12-11
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/kvmukilan/livewire/releases/download/v1.5.1/livewire-1.5.1-windows-amd64.zip
+    InstallerSha256: 53F4E28EC31456C1CF8560DFD62237C690DB5887FD62D43114EA6D9110FA8B6D
+ManifestType: installer
+ManifestVersion: 1.6.0

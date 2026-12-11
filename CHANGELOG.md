@@ -2,10 +2,10 @@
 
 All notable changes to Livewire are documented here.
 
-## [1.5.1] - 2026-12-10
+## [1.5.1] - 2026-12-11
 
-Accuracy, trust, usability and live-replay fixes on top of 1.5.0. Not yet
-qualified in the software-lab profile.
+Accuracy, trust, usability and live-replay fixes on top of 1.5.0. Qualified
+in the software-lab profile; see the [release audit](docs/RELEASE_AUDIT.md).
 
 ### Behaviour changes to know about
 
@@ -115,6 +115,42 @@ qualified in the software-lab profile.
 - README quick start explains connection names and adds a no-device example;
   setup troubleshooting covers the new hints. The examples README no longer
   mentions a `fuzz` command that does not exist.
+
+### Robustness
+
+- Live replay now stops only when nothing advances for 10,000 steps, so long
+  transfers (including coalesced TSO/GRO captures replayed to a device that
+  sends MSS-sized segments) are no longer cut off, while a device that keeps
+  streaming beyond about twice the captured data is still stopped.
+- When the packet engine gives up on a silent device, the reason states how
+  long it waited (about 12.6 s by default) and either points slow devices to
+  application mode with `-response-timeout` or, if the device never answered
+  the connection request, says to check that it is reachable.
+- Reassemble IP datagrams whose first fragment ends inside the transport
+  header, including Ethernet-padded ones, instead of dropping the set.
+- IP fragment reassembly no longer slows down quadratically on repeated or
+  growing fragments, caps a set at 8192 fragments, and recovers a datagram that
+  reuses the IP ID of an unfinished set conflicting at the same offset.
+- `convert -reassemble` keeps the capture timestamps of reassembled frames.
+- Keep the transport checksums of frames truncated by the capture snaplen, and
+  no longer panic on frames truncated inside a VLAN tag.
+- `rewrite` rejects out-of-range edit values, and VLAN edits on captures that
+  are not Ethernet, instead of writing a corrupt capture.
+- FTP control replies are limited to 64 KiB per line and 1 MiB per reply, so a
+  device that never sends a line break cannot exhaust memory.
+- FTP captures whose `AUTH TLS` was refused in clear text replay again; each
+  `AUTH TLS` is judged by its own reply.
+- Timing replay tolerates a server that closes before the client's FIN.
+- The Modbus/DNP3 port hint is trusted only when the payload parses cleanly.
+- A run that fails before replay starts removes the new `-state-dir` it
+  created (only its own empty state files), so it can be retried.
+- Evidence and state files are written with a no-replace rename fallback on
+  FAT/exFAT volumes and long Windows paths.
+- Support bundles no longer redact the `tlsSecretsSource` value
+  (`none`, `embedded`, `external`).
+- The dashboard's FTP replay accepts `.keys` key logs like the other forms.
+- `qualify record` and `qualify soak` remove their empty output when the
+  recorded command never starts.
 
 ### Qualification
 

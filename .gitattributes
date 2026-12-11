@@ -9,3 +9,7 @@
 *.go text eol=lf
 go.mod text eol=lf
 *.md text eol=lf
+
+# Qualification evidence is bound by SHA-256 of its exact bytes, including
+# CRLF line endings recorded on Windows. Never convert it.
+qualification/v*/** -text
