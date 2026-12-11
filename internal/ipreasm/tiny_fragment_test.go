@@ -49,11 +49,15 @@ func TestReassembleFirstFragmentWithSplitTCPHeader(t *testing.T) {
 		ipv6    bool
 		options []byte
 		split   int
+		pad     int // Ethernet padding byte for the first fragment, or -1
 	}{
-		{"IPv4 8 bytes", false, nil, 8},
-		{"IPv4 options split", false, options, 24},
-		{"IPv6 8 bytes", true, nil, 8},
-		{"IPv6 options split", true, options, 24},
+		{"IPv4 8 bytes", false, nil, 8, -1},
+		{"IPv4 8 bytes zero-padded", false, nil, 8, 0},
+		{"IPv4 8 bytes padded", false, nil, 8, 0x55},
+		{"IPv4 16 bytes padded", false, nil, 16, 0x55},
+		{"IPv4 options split", false, options, 24, -1},
+		{"IPv6 8 bytes", true, nil, 8, -1},
+		{"IPv6 options split", true, options, 24, -1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := tcpSegment(tc.options, data)
@@ -72,6 +76,12 @@ func TestReassembleFirstFragmentWithSplitTCPHeader(t *testing.T) {
 				frags = [][]byte{
 					makeIPv4(9, wire.ProtoTCP, 0, true, seg[:tc.split]),
 					makeIPv4(9, wire.ProtoTCP, tc.split, false, seg[tc.split:]),
+				}
+			}
+
+			if tc.pad >= 0 {
+				for len(frags[0]) < 60 {
+					frags[0] = append(frags[0], byte(tc.pad))
 				}
 			}
 

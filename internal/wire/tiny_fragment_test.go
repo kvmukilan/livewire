@@ -33,6 +33,14 @@ func firstFragment(t *testing.T, whole []byte, n int) []byte {
 	return frame
 }
 
+// padTo60 appends Ethernet minimum-frame padding of byte fill.
+func padTo60(frame []byte, fill byte) []byte {
+	for len(frame) < 60 {
+		frame = append(frame, fill)
+	}
+	return frame
+}
+
 // A first fragment whose transport header continues in the next fragment is a
 // valid IP fragment, not a short frame: it must parse so it can be reassembled.
 func TestFirstFragmentWithSplitTransportHeaderParses(t *testing.T) {
@@ -44,16 +52,25 @@ func TestFirstFragmentWithSplitTransportHeaderParses(t *testing.T) {
 		name  string
 		whole []byte
 		n     int
+		pad   int // Ethernet padding byte, or -1 for none
 	}{
-		{"IPv4 TCP 8 bytes", buildTCP(t, tcpSpec{src: v4src, dst: v4dst, sport: 1, dport: 2, payload: payload}), 8},
-		{"IPv4 TCP options split", buildTCP(t, tcpSpec{src: v4src, dst: v4dst, sport: 1, dport: 2, options: opts, payload: payload}), 24},
-		{"IPv4 UDP 4 bytes", buildUDP(t, v4src, v4dst, payload), 4},
-		{"IPv6 TCP 8 bytes", buildTCP(t, tcpSpec{src: v6src, dst: v6dst, sport: 1, dport: 2, payload: payload}), 8},
-		{"IPv6 TCP options split", buildTCP(t, tcpSpec{src: v6src, dst: v6dst, sport: 1, dport: 2, options: opts, payload: payload}), 24},
-		{"IPv6 UDP 4 bytes", buildUDP(t, v6src, v6dst, payload), 4},
+		{"IPv4 TCP 8 bytes", buildTCP(t, tcpSpec{src: v4src, dst: v4dst, sport: 1, dport: 2, payload: payload}), 8, -1},
+		{"IPv4 TCP 8 bytes zero-padded", buildTCP(t, tcpSpec{src: v4src, dst: v4dst, sport: 1, dport: 2, payload: payload}), 8, 0},
+		{"IPv4 TCP 8 bytes padded", buildTCP(t, tcpSpec{src: v4src, dst: v4dst, sport: 1, dport: 2, payload: payload}), 8, 0x55},
+		{"IPv4 TCP 16 bytes padded", buildTCP(t, tcpSpec{src: v4src, dst: v4dst, sport: 1, dport: 2, payload: payload}), 16, 0x55},
+		{"IPv4 TCP options split", buildTCP(t, tcpSpec{src: v4src, dst: v4dst, sport: 1, dport: 2, options: opts, payload: payload}), 24, -1},
+		{"IPv4 UDP 4 bytes", buildUDP(t, v4src, v4dst, payload), 4, -1},
+		{"IPv4 UDP 4 bytes padded", buildUDP(t, v4src, v4dst, payload), 4, 0x55},
+		{"IPv6 TCP 8 bytes", buildTCP(t, tcpSpec{src: v6src, dst: v6dst, sport: 1, dport: 2, payload: payload}), 8, -1},
+		{"IPv6 TCP options split", buildTCP(t, tcpSpec{src: v6src, dst: v6dst, sport: 1, dport: 2, options: opts, payload: payload}), 24, -1},
+		{"IPv6 UDP 4 bytes", buildUDP(t, v6src, v6dst, payload), 4, -1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			frame := firstFragment(t, tc.whole, tc.n)
+			l4 := len(frame) - tc.n
+			if tc.pad >= 0 {
+				frame = padTo60(frame, byte(tc.pad))
+			}
 			p, err := Parse(frame, LinkEthernet)
 			if err != nil {
 				t.Fatalf("parse first fragment: %v", err)
@@ -64,8 +81,8 @@ func TestFirstFragmentWithSplitTransportHeaderParses(t *testing.T) {
 			if p.IsTCP() || p.IsUDP() || p.SrcPort() != 0 || p.PayloadLen() != 0 {
 				t.Fatalf("transport parsed from a partial header: tcp=%v udp=%v sport=%d payload=%d", p.IsTCP(), p.IsUDP(), p.SrcPort(), p.PayloadLen())
 			}
-			if p.L3PayloadOffset() != len(frame)-tc.n {
-				t.Fatalf("L3 payload offset=%d, want %d", p.L3PayloadOffset(), len(frame)-tc.n)
+			if p.L3PayloadOffset() != l4 {
+				t.Fatalf("L3 payload offset=%d, want %d", p.L3PayloadOffset(), l4)
 			}
 			// Edits on such a fragment must not touch the transport bytes.
 			before := append([]byte(nil), frame[p.L3PayloadOffset():]...)
