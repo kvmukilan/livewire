@@ -182,6 +182,48 @@ func TestConversationRawHandshakeHasFiniteRetryBudget(t *testing.T) {
 	}
 }
 
+// A device that stays silent after the request exhausts the fixed retransmit
+// schedule; the abort must say how long the engine waited and where a slow
+// device's longer deadline is configurable.
+func TestConversationSilentDeviceAbortNamesWindowAndRemedy(t *testing.T) {
+	for _, tc := range []struct {
+		cfg  ConvConfig
+		want string
+	}{
+		{ConvConfig{}, "12.6s"}, // 200ms doubled over the default 5 retries
+		{ConvConfig{RTO: 10 * time.Second, ResendBudget: 3}, "2m10s"}, // 10+20+40, then capped at 60
+	} {
+		c, peer := reliabilityConversation(t, tc.cfg)
+		var silentFrom time.Time
+		r := responderFunc(func(frame []byte, now time.Time) [][]byte {
+			var out [][]byte
+			for _, reply := range peer.OnSend(frame, now) {
+				if p, err := wire.Parse(reply, c.link); err == nil && p.PayloadLen() > 0 {
+					if silentFrom.IsZero() {
+						silentFrom = now
+					}
+					continue // the device never answers the request
+				}
+				out = append(out, reply)
+			}
+			return out
+		})
+		b := backend.NewMock(r, c.link, time.Unix(0, 0))
+		out, err := Drive(c, b, 10000)
+		if err != nil || !out.Aborted {
+			t.Fatalf("silent device did not abort: outcome=%+v error=%v", out, err)
+		}
+		if waited := b.Now().Sub(silentFrom).String(); waited != tc.want {
+			t.Fatalf("virtual silence = %s, want %s", waited, tc.want)
+		}
+		for _, part := range []string{"no progress after", tc.want + " without peer progress", "-response-timeout"} {
+			if !strings.Contains(out.Reason, part) {
+				t.Fatalf("abort reason %q lacks %q", out.Reason, part)
+			}
+		}
+	}
+}
+
 func TestConversationVerifiesSYNACKPayload(t *testing.T) {
 	frames := [][]byte{
 		frameTS("10.0.0.9", "10.0.0.1", 5000, 8080, 1000, 0, wire.FlagSYN, 1, 0, nil),

@@ -660,18 +660,15 @@ func (c *Conversation) onTimeout() []Action {
 		return c.pump()
 	}
 	if c.resends >= c.cfg.ResendBudget {
-		reason := fmt.Sprintf("no progress after %d retries", c.resends)
+		reason := fmt.Sprintf("no progress after %d retries (%s without peer progress)", c.resends, silentWindow(c.cfg.RTO, c.resends))
 		if c.serverKnown && c.sender.window == 0 && !c.rawL4 {
 			reason += ": peer receive window stayed closed"
 		}
+		reason += "; the packet engine's retransmission schedule is fixed, so for a slow device use application mode with -response-timeout"
 		return c.abort(reason)
 	}
 	c.resends++
-	if c.rto >= 30*time.Second {
-		c.rto = 60 * time.Second
-	} else {
-		c.rto *= 2
-	}
+	c.rto = nextRTO(c.rto)
 	var frame []byte
 	if c.rawL4 {
 		frame = append([]byte(nil), c.lastData...)
@@ -691,6 +688,25 @@ func (c *Conversation) onTimeout() []Action {
 		return []Action{{Kind: ActLog, Reason: fmt.Sprintf("zero-window probe #%d", c.resends)}, a, c.armWait()}
 	}
 	return []Action{{Kind: ActLog, Reason: fmt.Sprintf("waiting for peer progress #%d (rto=%s)", c.resends, c.rto)}, c.armWait()}
+}
+
+// nextRTO is the retransmit backoff: double, capped at 60s once 30s is reached.
+func nextRTO(rto time.Duration) time.Duration {
+	if rto >= 30*time.Second {
+		return 60 * time.Second
+	}
+	return rto * 2
+}
+
+// silentWindow is the time the retransmit timers covered from the last
+// progress (which resets the RTO to base) through the expiry that follows
+// resends backoffs.
+func silentWindow(base time.Duration, resends int) time.Duration {
+	var total time.Duration
+	for rto, i := base, 0; i <= resends; rto, i = nextRTO(rto), i+1 {
+		total += rto
+	}
+	return total
 }
 
 // serverEnd is the live-space end sequence of a captured server packet.
