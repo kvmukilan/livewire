@@ -69,6 +69,8 @@ func (c *Conversation) receiveRange(start, end units.Seq) error {
 	if c.serverRcvd.Delta(end) > maxReorderSpan {
 		return fmt.Errorf("server sequence exceeds the %d-byte receive reordering limit", maxReorderSpan)
 	}
+	before := c.serverRcvd
+	defer func() { c.serverDelivered += uint64(before.Delta(c.serverRcvd)) }()
 	if start.LessEqual(c.serverRcvd) {
 		c.serverRcvd = end
 	} else {

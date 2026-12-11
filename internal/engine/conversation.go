@@ -160,6 +160,9 @@ type Conversation struct {
 	// capturedServerBytes is the sequence-space length of the captured server
 	// side, bounding how much live server data counts as progress.
 	capturedServerBytes uint64
+	// serverDelivered counts in-order server bytes delivered so far. Unlike a
+	// sequence-number difference it cannot wrap, even past 4 GiB.
+	serverDelivered uint64
 }
 
 // NewConversation builds a conversation for a captured flow. The flow must
@@ -223,35 +226,39 @@ func (c *Conversation) Mismatches() []Mismatch {
 }
 
 // progressMark is a snapshot of how far the conversation has advanced. Every
-// field only moves forward, so any change between two snapshots means the
-// replay made progress: a phase change, a captured packet consumed, in-order
-// server bytes delivered, or client bytes acknowledged.
+// field only ever advances (una in sequence space, serverBytes as a capped
+// cumulative count), so any change between two snapshots means the replay
+// made progress: a phase change, a captured packet consumed, in-order server
+// bytes delivered, or client bytes acknowledged.
 type progressMark struct {
 	phase       Phase
 	ci          int
 	serverKnown bool
-	serverBytes uint32
+	serverBytes uint64
 	una         units.Seq
 	peerFIN     bool
 }
 
-// progressSlack is how far past the captured server stream in-order server
-// data still counts as progress, allowing for a live reply somewhat longer
-// than the capture's.
-const progressSlack = 64 << 10
+// minProgressSlack is the least amount of in-order server data past the
+// captured server stream that still counts as progress.
+const minProgressSlack = 64 << 10
+
+// serverProgressCap is how many in-order server bytes count as progress: the
+// captured server stream plus as much again (at least 64 KiB), so a live reply
+// up to twice the capture's (a larger firmware image, say) still advances.
+func (c *Conversation) serverProgressCap() uint64 {
+	return c.capturedServerBytes + max(minProgressSlack, c.capturedServerBytes)
+}
 
 func (c *Conversation) progress() progressMark {
-	m := progressMark{phase: c.phase, ci: c.ci, serverKnown: c.serverKnown, una: c.sender.una, peerFIN: c.sender.peerFIN}
-	if c.serverKnown {
-		// Every client packet, and so every unacknowledged client byte, comes
-		// from the capture, but a live server can stream in-order data without
-		// end. Counting its bytes only up to the captured stream length plus
-		// slack keeps an endlessly streaming device from resetting the idle
-		// step count forever.
-		delivered := uint64(c.sess.LiveServerISN.Add(1).Delta(c.serverRcvd))
-		m.serverBytes = uint32(min(delivered, c.capturedServerBytes+progressSlack))
+	// Every client packet, and so every unacknowledged client byte, comes from
+	// the capture, but a live server can stream in-order data without end.
+	// Counting its bytes only up to serverProgressCap keeps an endlessly
+	// streaming device from resetting the idle step count forever.
+	return progressMark{
+		phase: c.phase, ci: c.ci, serverKnown: c.serverKnown, una: c.sender.una, peerFIN: c.sender.peerFIN,
+		serverBytes: min(c.serverDelivered, c.serverProgressCap()),
 	}
-	return m
 }
 
 // Phase reports the current lifecycle phase.
