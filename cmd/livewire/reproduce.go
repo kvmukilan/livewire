@@ -88,9 +88,7 @@ func cmdCaptureReplay(command string, args []string) (retErr error) {
 		if err = o.openState(captureDigest, identity, o.dryRun); err != nil {
 			return err
 		}
-		if o.journal != nil {
-			defer func() { retErr = errors.Join(retErr, o.journal.Close()) }()
-		}
+		defer func() { retErr = errors.Join(retErr, o.closeState(retErr != nil)) }()
 	}
 	if o.dryRun {
 		return reproduceDryRun(o, inspection, secureRoute)
